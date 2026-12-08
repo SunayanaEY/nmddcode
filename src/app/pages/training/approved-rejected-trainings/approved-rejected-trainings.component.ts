@@ -58,9 +58,12 @@ export class ApprovedRejectedTrainingsComponent {
   trainingDetailsModal!: ElementRef;
   @ViewChild('certificateModal')
   certificateModal!: ElementRef;
+  @ViewChild('traineeQrModal')
+  traineeQrModal!: ElementRef;
   submitted: Boolean = false;
   certificateData: any = null;
   selectedTraineeForCertificate: any = null;
+  selectedTrainingForQr: any = null;
   trainingForm!: FormGroup;
   isExportCSV: Boolean = true;
   isExportPdf: Boolean = true;
@@ -158,6 +161,15 @@ export class ApprovedRejectedTrainingsComponent {
       class: 'btn-info',
       title: 'Add Data',
       condition: (row: any) => row.status !== 'Certificate Approved / Rejected',
+    },
+    {
+      name: 'showTraineeQr',
+      icon: 'bi bi-qr-code',
+      class: 'btn-primary',
+      title: 'Show Trainee QR',
+      condition: (row: any) =>
+        String(row?.status || '').trim().toLowerCase() ===
+        'approved by institute head',
     },
   ];
   tableActions2: TableAction[] = [
@@ -352,6 +364,11 @@ export class ApprovedRejectedTrainingsComponent {
     if (event.action === 'download') {
       // Handle certificate download for trainee
       this.downloadCertificate(event.item);
+      return;
+    }
+
+    if (event.action === 'showTraineeQr') {
+      this.openTraineeQrModal(event.item);
       return;
     }
 
@@ -568,6 +585,16 @@ export class ApprovedRejectedTrainingsComponent {
   modalDismiss() {
     this.modalService.dismissAll();
     this.ngOnInit();
+  }
+
+  openTraineeQrModal(training: any): void {
+    this.selectedTrainingForQr = training;
+    this.modalService.open(this.traineeQrModal, {
+      size: 'lg',
+      centered: true,
+      backdrop: 'static',
+      keyboard: false,
+    });
   }
 
   downloadCertificate(trainee: any): void {

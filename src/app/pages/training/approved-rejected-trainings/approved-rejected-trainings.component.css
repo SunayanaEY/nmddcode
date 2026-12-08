@@ -176,9 +176,13 @@ border: 1px solid whitesmoke;
     width: -webkit-fill-available
   }
 
-.text-wrap-address {
+.text-wrap-address,
+.modal-body p.form-control {
   white-space: normal !important;
   word-wrap: break-word !important;
-  height: auto !important;
   overflow-wrap: break-word !important;
+  word-break: break-word;
+  height: auto !important;
+  min-height: calc(1.5em + 1.25rem + 2px);
+  min-width: 0;
 }

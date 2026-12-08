@@ -1,4 +1,4 @@
-import { Component, ChangeDetectorRef } from '@angular/core';
+import { Component } from '@angular/core';
 import { FormGroup, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -119,7 +119,6 @@ export class DashboardComponent {
   userRole: number | null = null;
   organizationId: number | null = null;
   isStateAdmin: boolean = false;
-  stateAdminStateId: string | null = null;
   private isUpdatingFilters = false;
   instituteId: any | null = null;
 
@@ -139,7 +138,6 @@ export class DashboardComponent {
     private locationService: LocationService,
     private fb: FormBuilder,
     private trainingsService: TrainingService,
-    private cdr: ChangeDetectorRef,
     private dashboardApiService: DashboardApiService,
     private excelService: ExcelService,
   ) {
@@ -154,7 +152,10 @@ export class DashboardComponent {
   ngOnInit(): void {
     this.checkUserRole();
     this.loadStates();
-    this.loadTrainingInstitutes(); // Load all training institutes initially
+    if (this.selectedStateId) {
+      this.loadDistricts(this.selectedStateId);
+    }
+    this.loadTrainingInstitutes(this.selectedStateId ?? undefined);
     this.loadDashboardData();
     this.setupFilterSubscriptions();
   }
@@ -166,17 +167,16 @@ export class DashboardComponent {
         const userData = JSON.parse(userDataString);
         this.userRole = userData.role;
 
-        // Check if user is state admin (role 5)
-        if (this.userRole === 5 && userData.stateId) {
+        const stateId = Number(userData.stateId);
+        if (this.userRole === 5 && Number.isInteger(stateId) && stateId > 0) {
           this.isStateAdmin = true;
-          this.stateAdminStateId = userData.stateId;
-          this.filterForm.get('stateId')?.setValue(this.stateAdminStateId);
+          this.selectedStateId = stateId;
+          this.filterForm.get('stateId')?.setValue(String(stateId));
           this.filterForm.get('stateId')?.disable();
         }
         if (this.userRole === 6 && userData.OrganizationId) {
           this.organizationId = userData.OrganizationId;
         }
-        this.cdr.detectChanges();
       } catch (error) {
         console.error('Error parsing user data from session storage:', error);
       }
@@ -190,10 +190,7 @@ export class DashboardComponent {
         this.states = states;
         this.isLoadingStates = false;
 
-        // Auto-select state for state admin
-        if (this.isStateAdmin && this.stateAdminStateId) {
-          this.filterForm.patchValue({ stateId: this.stateAdminStateId });
-          this.selectedStateId = parseInt(this.stateAdminStateId);
+        if (this.isStateAdmin) {
           const selected = this.states.find(
             (s) => s.id === this.selectedStateId,
           );

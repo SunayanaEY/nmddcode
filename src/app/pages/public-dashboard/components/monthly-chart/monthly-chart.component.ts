@@ -27,7 +27,6 @@ export class MonthlyChartComponent implements OnInit, OnChanges, OnDestroy {
   chartLoading = false;
   monthlyData: MonthlyTrainingData[] = [];
   private dataSubscription?: Subscription;
-  private isLoadingData = false;
 
   constructor(private dashboardService: DashboardDataService) {}
 
@@ -97,22 +96,22 @@ export class MonthlyChartComponent implements OnInit, OnChanges, OnDestroy {
   };
 
   ngOnInit(): void {
-    // Initialize chart with fallback data first
-    this.updateChart();
-    // Then load actual data
     this.loadMonthlyData();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['selectedState'] || changes['isLoading'] || changes['stateId'] || changes['districtId'] || changes['trainingInstituteId'] || changes['organizationId'] || changes['instituteType']) {
+    if (!this.dataSubscription) {
+      return;
+    }
+
+    if (changes['stateId'] || changes['districtId'] || changes['trainingInstituteId'] || changes['organizationId'] || changes['instituteType']) {
       this.loadMonthlyData();
+    } else if (changes['selectedState']) {
+      this.updateChart();
     }
   }
 
   private updateChart(): void {
-    // Don't prevent chart rendering when parent is loading
-    // Only show chart loading when this component is loading its own data
-    this.chartLoading = this.isLoadingData;
     const data = this.getChartData();
 
     this.chartOption = {
@@ -246,19 +245,8 @@ export class MonthlyChartComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private loadMonthlyData(): void {
-    // Prevent multiple concurrent API calls
-    if (this.isLoadingData) {
-      return;
-    }
-
-    this.isLoadingData = true;
-    // Update chart loading state
-    this.updateChart();
-
-    // Cancel any existing subscription
-    if (this.dataSubscription) {
-      this.dataSubscription.unsubscribe();
-    }
+    this.dataSubscription?.unsubscribe();
+    this.chartLoading = true;
 
     this.dataSubscription = this.dashboardService.getMonthlyTrainingCount(
       this.stateId || undefined,
@@ -271,12 +259,12 @@ export class MonthlyChartComponent implements OnInit, OnChanges, OnDestroy {
         if (response.success) {
           this.monthlyData = response.data;
         }
-        this.isLoadingData = false;
+        this.chartLoading = false;
         this.updateChart();
       },
       error: (error) => {
         console.error('Error fetching monthly training data:', error);
-        this.isLoadingData = false;
+        this.chartLoading = false;
         // Use mock data as fallback
         this.updateChart();
       }

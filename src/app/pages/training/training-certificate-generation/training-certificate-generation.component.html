@@ -350,6 +350,7 @@
                   <input
                     type="date"
                     formControlName="startDate"
+                    [min]="minimumStartDate"
                     placeholder="dd-mm-yyyy"
                     class="form-control"
                     (keydown)="$event.preventDefault()"
@@ -378,8 +379,8 @@
                       class="text-danger"
                     >
                       {{
-                        "Please select a date within the past 60 days or a future date"
-                          | translate
+                        "Please select a date on or after {{ date }}"
+                          | translate: { date: (minimumStartDate | date: "dd.MM.yyyy") }
                       }}
                     </small>
                     <small

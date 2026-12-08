@@ -59,6 +59,7 @@ export class TrainingCertificateGenerationComponent
     { label: 'Schedule Training' },
   ];
   trainingForm: FormGroup;
+  readonly minimumStartDate = '2026-07-07';
   schemes: any;
   apiUrl = environment.apiUrl;
   logo1!: File;
@@ -187,22 +188,12 @@ export class TrainingCertificateGenerationComponent
   }
 
   // Custom validators
-  futureDateValidator(control: AbstractControl): ValidationErrors | null {
+  private minimumStartDateValidator(control: AbstractControl): ValidationErrors | null {
     if (!control.value) {
       return null; // Let required validator handle empty values
     }
 
-    const selectedDate = new Date(control.value);
-    selectedDate.setHours(0, 0, 0, 0);
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Reset time to start of day
-
-    // Allow dates from past 60 days up to any future date
-    const pastLimit = new Date(today);
-    pastLimit.setDate(pastLimit.getDate() - 60);
-
-    if (selectedDate < pastLimit) {
+    if (Date.parse(control.value) < Date.parse(this.minimumStartDate)) {
       return { invalidDateRange: true };
     }
 
@@ -1479,7 +1470,7 @@ export class TrainingCertificateGenerationComponent
       {
         startDate: [
           startDate || '',
-          [Validators.required, this.futureDateValidator.bind(this)],
+          [Validators.required, this.minimumStartDateValidator.bind(this)],
         ],
         endDate: [endDate || '', Validators.required],
       },

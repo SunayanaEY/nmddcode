@@ -374,6 +374,39 @@
     </app-latest-certificate-layout>
   </div>
 </ng-template>
+
+<!-- Trainee QR Modal -->
+<ng-template #traineeQrModal let-modal>
+  <div
+    class="modal-header bg-appColor"
+    style="background-color: #155e91; color: white !important"
+  >
+    <h3 class="my-auto text-white">Show Trainee QR</h3>
+    <button
+      type="button"
+      class="close"
+      aria-label="Close"
+      (click)="modal.dismiss('Cross click')"
+    >
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </div>
+  <div class="modal-body">
+    <p class="mb-0 text-muted" *ngIf="selectedTrainingForQr">
+      {{ selectedTrainingForQr.trainingTitle }}
+    </p>
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="modal.dismiss('Close click')"
+      style="background-color: #155e91"
+    >
+      Close
+    </button>
+  </div>
+</ng-template>
 <!-- </div>
     </div>
     </div> -->

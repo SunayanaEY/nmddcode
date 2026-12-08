@@ -516,6 +516,7 @@
   "Enter the Training Title here": "प्रशिक्षण का शीर्षक यहाँ दर्ज करें",
   "General Training Info": "सामान्य प्रशिक्षण जानकारी",
   "This field is required": "यह फ़ील्ड आवश्यक है",
+  "Please select a date on or after {{ date }}": "कृपया {{ date }} या उसके बाद की तारीख चुनें",
   "Trainer Name (s)": "प्रशिक्षक का नाम",
   "Loading trainers...": "प्रशिक्षक लोड हो रहे हैं...",
   "Select Trainer": "प्रशिक्षक का चयन करें",

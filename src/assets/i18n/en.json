@@ -407,6 +407,7 @@
   "Training Calender": "Training Calender",
   "General Training Info": "General Training Info",
   "This field is required": "This field is required",
+  "Please select a date on or after {{ date }}": "Please select a date on or after {{ date }}",
   "Trainer Name (s)": "Trainer Name (s)",
   "Loading trainers...": "Loading trainers...",
   "Select Trainer": "Select Trainer",

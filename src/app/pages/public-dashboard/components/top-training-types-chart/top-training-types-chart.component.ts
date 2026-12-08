@@ -27,31 +27,24 @@ export class TopTrainingTypesChartComponent implements OnInit, OnChanges, OnDest
   chartLoading = false;
   topTrainingTypesData: TopTrainingTypeData[] = [];
   private dataSubscription?: Subscription;
-  private isLoadingData = false;
 
   constructor(private dashboardService: DashboardDataService) {}
 
   ngOnInit(): void {
-    // Initialize chart with empty data first
-    this.updateChart();
-    // Then load actual data
     this.loadTopTrainingTypesData();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['selectedState'] || changes['stateId'] || changes['districtId'] || changes['trainingInstituteId'] || changes['organizationId'] || changes['instituteType']) {
+    if (!this.dataSubscription) {
+      return;
+    }
+
+    if (changes['stateId'] || changes['districtId'] || changes['trainingInstituteId'] || changes['organizationId'] || changes['instituteType']) {
       this.loadTopTrainingTypesData();
     }
   }
 
   private updateChart(): void {
-    if (this.isLoadingData) {
-      this.chartLoading = true;
-      return;
-    }
-
-    this.chartLoading = false;
-
     // Sort data by totalTrainings in descending order and take top 5
     const sortedData = [...this.topTrainingTypesData]
       .sort((a, b) => b.totalTrainings - a.totalTrainings)
@@ -187,17 +180,8 @@ export class TopTrainingTypesChartComponent implements OnInit, OnChanges, OnDest
   }
 
   private loadTopTrainingTypesData(): void {
-    if (this.isLoadingData) {
-      return;
-    }
-
-    this.isLoadingData = true;
+    this.dataSubscription?.unsubscribe();
     this.chartLoading = true;
-
-    // Unsubscribe from previous subscription
-    if (this.dataSubscription) {
-      this.dataSubscription.unsubscribe();
-    }
 
     this.dataSubscription = this.dashboardService.getTopTrainingTypes(
       this.stateId,
@@ -207,7 +191,7 @@ export class TopTrainingTypesChartComponent implements OnInit, OnChanges, OnDest
       this.instituteType || undefined
     ).subscribe({
       next: (response) => {
-        this.isLoadingData = false;
+        this.chartLoading = false;
         if (response.success && response.data) {
           this.topTrainingTypesData = response.data;
         } else {
@@ -217,7 +201,7 @@ export class TopTrainingTypesChartComponent implements OnInit, OnChanges, OnDest
       },
       error: (error) => {
         console.error('Error loading top training types data:', error);
-        this.isLoadingData = false;
+        this.chartLoading = false;
         this.topTrainingTypesData = [];
         this.updateChart();
       }
