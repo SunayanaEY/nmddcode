@@ -26,6 +26,13 @@ export const routes: Routes = [
   { path: 'signup', component: LoginComponent }, // TODO: Create separate signup component
   { path: 'forget-password', component: ForgetPasswordComponent },
   { path: 'verify-certificate', component: VerifyCertificateComponent },
+  {
+    path: 'add-participant',
+    loadComponent: () =>
+      import(
+        './pages/training/public-participant-registration/public-participant-registration.component'
+      ).then((m) => m.PublicParticipantRegistrationComponent),
+  },
 
   // Unauthorized access
   {

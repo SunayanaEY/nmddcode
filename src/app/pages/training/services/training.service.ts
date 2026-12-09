@@ -53,15 +53,18 @@ export class TrainingService {
     }
 
     const token = localStorage.getItem('token'); // or from AuthService
-
-    const headers = new HttpHeaders({
-      Authorization: `Bearer ${token}`
-    });
+    const options = token
+      ? {
+          headers: new HttpHeaders({
+            Authorization: `Bearer ${token}`,
+          }),
+        }
+      : {};
 
     return this.http.post<PhotoUploadResponse>(
       `${this.url}photos/upload`,
       formData,
-      { headers }
+      options
     );
   }
   downloadTraineeImage(photoId: number) {

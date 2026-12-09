@@ -15,8 +15,11 @@ export const ErrorInterceptor: HttpInterceptorFn = (req, next) => {
         // Check if this is a login or logout request - don't logout on these failures
         const isLoginRequest = req.url.includes('/auth/login') || req.url.includes('/login');
         const isLogoutRequest = req.url.includes('/auth/logout') || req.url.includes('/logout');
-        
-        if (!isLoginRequest && !isLogoutRequest) {
+        const isPublicRoute =
+          router.url.startsWith('/add-participant') ||
+          router.url.startsWith('/verify-certificate');
+
+        if (!isLoginRequest && !isLogoutRequest && !isPublicRoute) {
           // Unauthorized - token might be expired or invalid (but not a login/logout failure)
           authService.logoutSync(); // Use synchronous logout for automatic logout
           router.navigate(['/login']);

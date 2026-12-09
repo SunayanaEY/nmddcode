@@ -27,6 +27,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Router } from '@angular/router';
 import { LatestCertificateLayoutComponent } from '../../latest-certificate-layout/latest-certificate-layout.component';
 import { AdminService } from '../services/training-admin.service';
+import { QRCodeComponent } from 'angularx-qrcode';
 
 @Component({
   selector: 'app-approved-rejected-trainings',
@@ -39,6 +40,7 @@ import { AdminService } from '../services/training-admin.service';
     FormsModule,
     TranslateModule,
     LatestCertificateLayoutComponent,
+    QRCodeComponent,
   ],
   templateUrl: './approved-rejected-trainings.component.html',
   styleUrl: './approved-rejected-trainings.component.css',
@@ -60,10 +62,13 @@ export class ApprovedRejectedTrainingsComponent {
   certificateModal!: ElementRef;
   @ViewChild('traineeQrModal')
   traineeQrModal!: ElementRef;
+  @ViewChild('traineeQrBox')
+  traineeQrBox?: ElementRef<HTMLElement>;
   submitted: Boolean = false;
   certificateData: any = null;
   selectedTraineeForCertificate: any = null;
   selectedTrainingForQr: any = null;
+  traineeQrUrl: string = '';
   trainingForm!: FormGroup;
   isExportCSV: Boolean = true;
   isExportPdf: Boolean = true;
@@ -589,12 +594,215 @@ export class ApprovedRejectedTrainingsComponent {
 
   openTraineeQrModal(training: any): void {
     this.selectedTrainingForQr = training;
+    this.traineeQrUrl = this.buildTraineeQrUrl(training?.id);
     this.modalService.open(this.traineeQrModal, {
       size: 'lg',
       centered: true,
       backdrop: 'static',
       keyboard: false,
     });
+  }
+
+  private buildTraineeQrUrl(trainingId: number | string | undefined): string {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : '';
+    return `${origin}/add-participant?trainingId=${trainingId ?? ''}`;
+  }
+
+  printTraineeQr(): void {
+    if (!this.selectedTrainingForQr || typeof document === 'undefined') {
+      return;
+    }
+
+    const canvas = this.traineeQrBox?.nativeElement?.querySelector('canvas');
+    const qrImageDataUrl = canvas ? canvas.toDataURL('image/png') : '';
+    if (!qrImageDataUrl) {
+      this.toastr.error('QR code is not ready to print yet.', 'Error');
+      return;
+    }
+
+    const t = this.selectedTrainingForQr;
+    const duration = this.getTrainingDurationInDays(t.startDate, t.endDate);
+    const detailsRows: Array<[string, string]> = [
+      ['Training Title', t.trainingTitle || '-'],
+      ['Scheme', t.scheme || '-'],
+      ['Training Institute', t.trainingInstituteName || '-'],
+      ['Trainer Name', t.trainerName || '-'],
+      ['Start Date', t.startDate || '-'],
+      ['End Date', t.endDate || '-'],
+      ['Training Duration', duration],
+      ['Mode of Training', t.modeOfTraining || '-'],
+      ['Location', t.location || '-'],
+      ['Venue Address', t.venueAddress || '-'],
+    ];
+
+    const rowsHtml = detailsRows
+      .map(
+        ([label, value]) => `
+          <tr>
+            <th>${this.escapeHtml(label)}</th>
+            <td>${this.escapeHtml(value)}</td>
+          </tr>`
+      )
+      .join('');
+
+    const printHtml = `
+      <!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>Trainee Registration QR - ${this.escapeHtml(t.trainingTitle || '')}</title>
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              font-family: 'Segoe UI', Arial, sans-serif;
+              margin: 24px;
+              color: #1e293b;
+            }
+            .print-header {
+              background: #155e91;
+              color: #ffffff;
+              padding: 16px 20px;
+              border-radius: 8px;
+              margin-bottom: 20px;
+            }
+            .print-header h1 {
+              margin: 0;
+              font-size: 20px;
+            }
+            .print-header p {
+              margin: 4px 0 0;
+              font-size: 13px;
+              opacity: 0.9;
+            }
+            .print-layout {
+              display: flex;
+              flex-direction: column;
+              gap: 20px;
+            }
+            .details-table {
+              width: 100%;
+              border-collapse: collapse;
+            }
+            .details-table th,
+            .details-table td {
+              border: 1px solid #cbd5e1;
+              padding: 6px 10px;
+              text-align: left;
+              font-size: 12.5px;
+              vertical-align: top;
+            }
+            .details-table th {
+              width: 28%;
+              background: #f8fafc;
+              color: #334155;
+              font-weight: 600;
+            }
+            .qr-card {
+              width: 100%;
+              border: 1px solid #cbd5e1;
+              border-radius: 10px;
+              padding: 20px;
+              text-align: center;
+              background: #ffffff;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            .qr-card img {
+              width: 360px;
+              height: 360px;
+              display: block;
+              margin: 0 auto 14px;
+              image-rendering: pixelated;
+              image-rendering: crisp-edges;
+            }
+            .qr-title {
+              font-size: 18px;
+              font-weight: 700;
+              color: #155e91;
+              margin: 0 0 6px;
+            }
+            .qr-caption {
+              font-size: 13px;
+              color: #475569;
+              margin: 0;
+              line-height: 1.4;
+            }
+            @media print {
+              body { margin: 10mm; }
+              .print-header {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="print-header">
+            <h1>Trainee Registration QR Code</h1>
+            <p>${this.escapeHtml(t.trainingTitle || 'Training Details')}</p>
+          </div>
+          <div class="print-layout">
+            <table class="details-table">
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <div class="qr-card">
+              <img src="${qrImageDataUrl}" alt="Trainee Registration QR Code" />
+              <p class="qr-title">Scan to Register</p>
+              <p class="qr-caption">Scan this QR code with your mobile camera to open the Add Participant form.</p>
+            </div>
+          </div>
+        </body>
+      </html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const cleanup = () => {
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 500);
+    };
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      cleanup();
+      return;
+    }
+
+    doc.open();
+    doc.write(printHtml);
+    doc.close();
+
+    iframe.onload = () => {
+      const win = iframe.contentWindow;
+      if (!win) {
+        cleanup();
+        return;
+      }
+      win.onafterprint = cleanup;
+      win.focus();
+      win.print();
+    };
+  }
+
+  private escapeHtml(value: unknown): string {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   downloadCertificate(trainee: any): void {

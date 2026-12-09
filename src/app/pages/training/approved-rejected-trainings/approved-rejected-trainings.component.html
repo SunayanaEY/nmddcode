@@ -391,12 +391,98 @@
       <span aria-hidden="true">&times;</span>
     </button>
   </div>
-  <div class="modal-body">
-    <p class="mb-0 text-muted" *ngIf="selectedTrainingForQr">
-      {{ selectedTrainingForQr.trainingTitle }}
-    </p>
+  <div class="modal-body" *ngIf="selectedTrainingForQr">
+    <div class="qr-modal-layout">
+      <div class="qr-training-details">
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Training Title</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.trainingTitle || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Scheme</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.scheme || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Training Institute</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.trainingInstituteName || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Trainer Name</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.trainerName || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Start Date</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.startDate || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">End Date</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.endDate || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Training Duration</span>
+          <span class="qr-detail-value">
+            {{
+              getTrainingDurationInDays(
+                selectedTrainingForQr.startDate,
+                selectedTrainingForQr.endDate
+              )
+            }}
+          </span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Mode of Training</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.modeOfTraining || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Location</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.location || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Address</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.venueAddress || '-' }}</span>
+        </div>
+        <div class="qr-detail-row">
+          <span class="qr-detail-label">Status</span>
+          <span class="qr-detail-value">{{ selectedTrainingForQr.status || '-' }}</span>
+        </div>
+      </div>
+
+      <div class="qr-code-panel">
+        <div class="qr-code-box" #traineeQrBox>
+          <qrcode
+            *ngIf="traineeQrUrl"
+            [qrdata]="traineeQrUrl"
+            [width]="200"
+            [errorCorrectionLevel]="'M'"
+            [elementType]="'canvas'"
+          ></qrcode>
+        </div>
+        <p class="qr-scan-heading">Scan QR to Register</p>
+        <p class="qr-scan-subtext">
+          Trainees can scan this QR code to open the Add Participant form without logging in.
+        </p>
+        <a
+          *ngIf="traineeQrUrl"
+          [href]="traineeQrUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="qr-open-link"
+        >
+          <i class="bi bi-box-arrow-up-right me-1"></i>
+          Open Registration Form
+        </a>
+      </div>
+    </div>
   </div>
   <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline-primary"
+      (click)="printTraineeQr()"
+    >
+      <i class="bi bi-printer me-1"></i>
+      Print
+    </button>
     <button
       type="button"
       class="btn btn-primary"
