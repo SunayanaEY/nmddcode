@@ -166,8 +166,9 @@
           (ngModelChange)="onInstituteTypeFilterChange($event)"
         >
           <option value="">All Institutes</option>
-          <option value="Government Owned">Government Owned</option>
-          <option value="Other Organizations">Other Organizations</option>
+          <option *ngFor="let type of instituteTypes" [value]="type.value">
+            {{ type.label }}
+          </option>
         </select>
       </div>
 
@@ -309,6 +310,7 @@
                 id="instituteType"
                 class="form-control"
                 [(ngModel)]="editForm.instituteType"
+                (ngModelChange)="onEditInstituteTypeChange($event)"
                 name="instituteType"
                 required
               >

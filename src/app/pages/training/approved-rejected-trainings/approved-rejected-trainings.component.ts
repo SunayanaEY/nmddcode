@@ -172,9 +172,13 @@ export class ApprovedRejectedTrainingsComponent {
       icon: 'bi bi-qr-code',
       class: 'btn-primary',
       title: 'Show Trainee QR',
-      condition: (row: any) =>
-        String(row?.status || '').trim().toLowerCase() ===
-        'approved by institute head',
+      condition: (row: any) => {
+        const status = String(row?.status || '').trim().toLowerCase();
+        return (
+          status === 'approved by institute head' ||
+          status === 'trainees details uploaded'
+        );
+      },
     },
   ];
   tableActions2: TableAction[] = [

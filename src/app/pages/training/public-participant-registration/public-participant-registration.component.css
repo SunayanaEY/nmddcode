@@ -1,38 +1,139 @@
-.public-registration-page {
+.public-page-shell {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.public-gov-header {
+  background: #002952;
+  color: #ffffff;
+  box-shadow: 0 4px 20px rgba(30, 60, 114, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 10px 24px;
+  position: relative;
+  z-index: 100;
+}
+
+.public-gov-header-inner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.gov-brand-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gov-emblem-logo {
+  width: 46px;
+  height: auto;
+  border-radius: 5px;
+  padding: 4px 7px;
+  background: #bab7b7;
+  flex-shrink: 0;
+}
+
+.gov-brand-group,
+.gov-dept-group {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.gov-title-hi,
+.dept-title-hi {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.3px;
+}
+
+.gov-title-en {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.82);
+  letter-spacing: 0.4px;
+}
+
+.dept-title-en {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.3px;
+}
+
+.gov-brand-divider {
+  width: 1px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.gov-header-badge {
+  margin-left: auto;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+.public-registration-page {
+  flex: 1;
   background: linear-gradient(135deg, #f0f6fc 0%, #e4edf7 100%);
-  padding: 24px 16px 48px;
+  padding: 28px 24px 48px;
 }
 
 .registration-wrapper {
-  max-width: 960px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
 .page-banner {
-  background: linear-gradient(135deg, #155e91 0%, #1d75b3 100%);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0b4a78 0%, #155e91 55%, #1d75b3 100%);
   color: #ffffff;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 24px 28px;
-  margin-bottom: 20px;
-  box-shadow: 0 6px 20px rgba(21, 94, 145, 0.2);
+  margin-bottom: 22px;
+  box-shadow: 0 10px 26px rgba(15, 76, 129, 0.18);
+}
+
+.page-banner::after {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -60px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, transparent 70%);
+  pointer-events: none;
 }
 
 .banner-badge {
   display: inline-block;
   background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #ffffff;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 20px;
   margin-bottom: 10px;
 }
 
 .banner-title {
-  font-size: 1.5rem;
+  font-size: 1.55rem;
   font-weight: 700;
   margin: 0 0 6px;
   color: #ffffff;
@@ -44,14 +145,31 @@
   color: rgba(255, 255, 255, 0.9);
 }
 
+.registration-content-grid {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.registration-main-pane {
+  min-width: 0;
+}
+
 .info-card,
 .form-card,
 .status-card {
   background: #ffffff;
-  border-radius: 12px;
+  border: 1px solid rgba(21, 94, 145, 0.08);
+  border-radius: 14px;
   padding: 24px;
   margin-bottom: 20px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
+}
+
+.info-card {
+  position: sticky;
+  top: 20px;
 }
 
 .status-card {
@@ -65,24 +183,30 @@
 }
 
 .section-heading {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 700;
   color: #155e91;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   margin-bottom: 16px;
   border-bottom: 2px solid #e9eef5;
+  display: flex;
+  align-items: center;
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 24px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
 .summary-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  background: #f8fbff;
+  border: 1px solid #e3edf8;
+  border-radius: 10px;
+  padding: 10px 12px;
 }
 
 .summary-label {
@@ -113,7 +237,53 @@
   justify-content: center;
 }
 
+@media (max-width: 991.98px) {
+  .registration-content-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .info-card {
+    position: static;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
+  .public-registration-page {
+    padding: 20px 14px 40px;
+  }
+
+  .public-gov-header {
+    padding: 10px 14px;
+  }
+
+  .public-gov-header-inner {
+    gap: 10px;
+  }
+
+  .gov-emblem-logo {
+    width: 40px;
+    padding: 3px 6px;
+  }
+
+  .gov-brand-divider {
+    display: none;
+  }
+
+  .gov-title-hi,
+  .dept-title-hi {
+    font-size: 0.88rem;
+  }
+
+  .gov-title-en,
+  .dept-title-en {
+    font-size: 0.7rem;
+  }
+
   .page-banner {
     padding: 20px;
   }

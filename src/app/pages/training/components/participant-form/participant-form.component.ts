@@ -1,8 +1,19 @@
-import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
   FormBuilder,
+  FormControl,
   FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
@@ -26,21 +37,39 @@ const ALLOWED_PREFIXES = ['Mr', 'Ms', 'Mrs', 'Dr', 'Prof'];
   templateUrl: './participant-form.component.html',
   styleUrl: './participant-form.component.css',
 })
-export class ParticipantFormComponent implements OnDestroy {
+export class ParticipantFormComponent implements OnChanges, OnDestroy {
   @Input() submitButtonText = 'Submit';
   @Input() submitButtonClass = 'btn-primary';
   @Input() showCancelButton = true;
   @Input() cancelButtonText = 'Cancel';
   @Input() isSubmitting = false;
+  @Input() requireContactVerification = false;
 
   @Output() formSubmitted = new EventEmitter<{
     participant: Participant;
     prefix: string;
+    registrationToken?: string | null;
   }>();
   @Output() formCanceled = new EventEmitter<void>();
   @Output() uploadingChange = new EventEmitter<boolean>();
 
   participantForm: FormGroup;
+  otpControl = new FormControl('', [
+    Validators.required,
+    Validators.pattern(/^[0-9]{4,8}$/),
+  ]);
+  isSendingOtp = false;
+  isVerifyingOtp = false;
+  isCheckingExistingTrainees = false;
+  otpSent = false;
+  isContactVerified = false;
+  isExistingRecordReady = false;
+  showExistingTraineeDialog = false;
+  existingTrainees: any[] = [];
+  otpReferenceId: string | null = null;
+  registrationToken: string | null = null;
+  resendCooldown = 0;
+
   photoPreview: string | null = null;
   photoId: number | null = null;
   photoError = '';
@@ -49,7 +78,31 @@ export class ParticipantFormComponent implements OnDestroy {
   cropperInputFile: File | null = null;
   cropperOriginalFileName = 'trainee-photo.jpg';
 
+  @ViewChild('cameraVideo') cameraVideo?: ElementRef<HTMLVideoElement>;
+  @ViewChild('cameraInput') cameraInput?: ElementRef<HTMLInputElement>;
+  showCameraModal = false;
+  isStartingCamera = false;
+  cameraError = '';
+  cameraFacingMode: 'user' | 'environment' = 'user';
+  capturedSelfiePreview: string | null = null;
+  capturedSelfieFile: File | null = null;
+  private cameraStream: MediaStream | null = null;
+
   private dobSubscription?: Subscription;
+  private resendTimerId?: ReturnType<typeof setInterval>;
+  private readonly gatedControlNames = [
+    'prefix',
+    'name',
+    'gender',
+    'maritalStatus',
+    'fatherName',
+    'category',
+    'educationalQualification',
+    'recommendedBy',
+    'email',
+    'dob',
+    'address',
+  ] as const;
 
   constructor(
     private fb: FormBuilder,
@@ -58,10 +111,27 @@ export class ParticipantFormComponent implements OnDestroy {
   ) {
     this.participantForm = this.createForm();
     this.setupAgeCalculation();
+    this.updateFormLockState();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['requireContactVerification']) {
+      this.resetVerificationState();
+      this.updateFormLockState();
+    }
   }
 
   ngOnDestroy(): void {
     this.dobSubscription?.unsubscribe();
+    this.clearResendCooldown();
+    this.stopCameraStream();
+  }
+
+  get isFormLocked(): boolean {
+    return (
+      this.requireContactVerification &&
+      (!this.isContactVerified || !this.isExistingRecordReady)
+    );
   }
 
   get guardianNameLabel(): string {
@@ -82,52 +152,186 @@ export class ParticipantFormComponent implements OnDestroy {
   }
 
   resetForm(): void {
+    this.resetVerificationState();
     this.participantForm.reset({
       prefix: 'Mr',
       gender: '',
       maritalStatus: '',
       category: '',
     });
+    this.updateFormLockState();
     this.photoPreview = null;
     this.photoId = null;
     this.photoError = '';
     this.showImageCropper = false;
     this.cropperInputFile = null;
+    this.closeCameraModal();
   }
 
-  patchParticipant(participant: Participant, fallbackPrefix = 'Mr'): void {
-    const { prefix, name } = this.extractPrefixAndName(
-      participant.name,
-      fallbackPrefix
-    );
+  sendOtp(): void {
+    if (this.isSendingOtp || this.isContactVerified) {
+      return;
+    }
 
-    this.resetForm();
-    this.participantForm.patchValue({
-      prefix,
-      name,
-      age: participant.age,
-      dob: participant.dob,
-      gender: participant.gender,
-      maritalStatus: participant.maritalStatus,
-      contactNumber: participant.contactNumber,
-      fatherName: participant.husbandName || participant.fatherName || '',
-      category: participant.category ?? '',
-      educationalQualification: participant.educationalQualification ?? '',
-      recommendedBy: participant.recommendedBy ?? '',
-      email:
-        participant.email && participant.email.includes('xxxx')
-          ? 'user@example.com'
-          : participant.email || '',
-      address: participant.address ?? '',
+    const contactControl = this.participantForm.get('contactNumber');
+    if (contactControl?.invalid) {
+      contactControl.markAsTouched();
+      this.toastr.error('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    const mobileNo = String(contactControl?.value || '').trim();
+    if (!mobileNo) {
+      contactControl?.markAsTouched();
+      this.toastr.error('Contact number is required.');
+      return;
+    }
+
+    this.requestOtp(mobileNo, false);
+  }
+
+  resendOtp(): void {
+    if (this.resendCooldown > 0 || this.isSendingOtp || this.isContactVerified) {
+      return;
+    }
+    const contactControl = this.participantForm.get('contactNumber');
+    const mobileNo = String(contactControl?.value || '').trim();
+    if (!mobileNo) {
+      this.changeContactNumber();
+      return;
+    }
+
+    this.requestOtp(mobileNo, true);
+  }
+
+  private requestOtp(mobileNo: string, isResend: boolean): void {
+    this.isSendingOtp = true;
+    this.trainingService.sendRegistrationOtp(mobileNo).subscribe({
+      next: (res: any) => {
+        this.isSendingOtp = false;
+        const referenceId = res?.referenceId ?? res?.data?.referenceId ?? null;
+        if (!referenceId) {
+          this.toastr.error(
+            `Unable to ${isResend ? 'resend' : 'send'} OTP. Reference ID missing in response.`,
+            'Error'
+          );
+          return;
+        }
+
+        this.otpReferenceId = referenceId;
+        this.otpSent = true;
+        this.isContactVerified = false;
+        this.registrationToken = null;
+        this.otpControl.reset('');
+        this.updateFormLockState();
+        this.startResendCooldown();
+        this.toastr.success(
+          res?.message || 'OTP sent successfully.',
+          'Success'
+        );
+      },
+      error: (err) => {
+        this.isSendingOtp = false;
+        this.toastr.error(
+          err?.error?.message ||
+            `Failed to ${isResend ? 'resend' : 'send'} OTP. Please try again.`,
+          'Error'
+        );
+      },
     });
+  }
 
-    this.photoId = participant.photoId ?? null;
-    if (this.photoId != null) {
-      this.loadPhoto(this.photoId);
+  verifyOtp(): void {
+    if (this.isVerifyingOtp || this.isContactVerified) {
+      return;
+    }
+
+    if (this.otpControl.invalid) {
+      this.otpControl.markAsTouched();
+      this.toastr.error('Please enter a valid numeric OTP.');
+      return;
+    }
+
+    if (!this.otpReferenceId) {
+      this.toastr.error('Please send an OTP first.');
+      return;
+    }
+
+    const otp = String(this.otpControl.value || '').trim();
+    this.isVerifyingOtp = true;
+    this.trainingService.verifyRegistrationOtp(this.otpReferenceId, otp).subscribe({
+      next: (res: any) => {
+        this.isVerifyingOtp = false;
+        this.registrationToken =
+          res?.registrationToken ?? res?.data?.registrationToken ?? null;
+        this.isContactVerified = true;
+        this.otpSent = false;
+        this.clearResendCooldown();
+        this.toastr.success(
+          res?.message || 'Mobile number verified successfully.',
+          'Success'
+        );
+
+        const verifiedMobile = String(
+          this.participantForm.get('contactNumber')?.value || ''
+        ).trim();
+        this.fetchExistingTraineesByMobile(verifiedMobile);
+      },
+      error: (err) => {
+        this.isVerifyingOtp = false;
+        this.toastr.error(
+          err?.error?.message || 'Invalid OTP. Please try again.',
+          'Error'
+        );
+      },
+    });
+  }
+
+  selectExistingTrainee(record: any): void {
+    this.showExistingTraineeDialog = false;
+    this.isExistingRecordReady = true;
+    this.updateFormLockState();
+    this.applyParticipantData(record);
+    this.toastr.info('Details populated. Please review and submit.');
+  }
+
+  continueWithoutSelection(): void {
+    this.showExistingTraineeDialog = false;
+    this.isExistingRecordReady = true;
+    this.updateFormLockState();
+  }
+
+  reopenExistingTraineeDialog(): void {
+    if (this.existingTrainees.length > 0) {
+      this.showExistingTraineeDialog = true;
     }
   }
 
+  formatDisplayDate(dob: string | Date | null | undefined): string {
+    const isoDate = this.formatDateForInput(dob);
+    if (!isoDate) {
+      return '-';
+    }
+    const [year, month, day] = isoDate.split('-');
+    return year && month && day ? `${day}/${month}/${year}` : isoDate;
+  }
+
+  changeContactNumber(): void {
+    this.resetForm();
+  }
+
+  patchParticipant(participant: Participant, fallbackPrefix = 'Mr'): void {
+    this.resetForm();
+    this.applyParticipantData(participant, fallbackPrefix);
+  }
+
   submitForm(): void {
+    if (this.isFormLocked) {
+      this.participantForm.get('contactNumber')?.markAsTouched();
+      this.toastr.error('Please verify your contact number first.');
+      return;
+    }
+
     if (this.participantForm.invalid) {
       this.participantForm.markAllAsTouched();
       this.toastr.error('Please fill all required fields correctly!');
@@ -139,6 +343,7 @@ export class ParticipantFormComponent implements OnDestroy {
     this.formSubmitted.emit({
       participant,
       prefix: formValue.prefix,
+      registrationToken: this.registrationToken,
     });
   }
 
@@ -155,6 +360,13 @@ export class ParticipantFormComponent implements OnDestroy {
 
   onPhotoSelect(event: Event): void {
     const input = event.target as HTMLInputElement | null;
+    if (this.isFormLocked) {
+      if (input) {
+        input.value = '';
+      }
+      return;
+    }
+
     const file = input?.files?.[0] || null;
     if (input) {
       input.value = '';
@@ -197,22 +409,257 @@ export class ParticipantFormComponent implements OnDestroy {
       { type: event.mimeType }
     );
 
-    this.photoPreview = event.previewUrl;
     this.photoError = '';
     this.showImageCropper = false;
     this.cropperInputFile = null;
+    this.uploadPhotoFile(croppedFile, event.previewUrl);
+  }
+
+  openCameraModal(): void {
+    if (this.isFormLocked || this.isUploadingPhoto) {
+      return;
+    }
+
+    if (this.requireContactVerification && !this.registrationToken) {
+      this.toastr.error('Please verify your contact number first.', 'Error');
+      return;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      this.cameraInput?.nativeElement?.click();
+      return;
+    }
+
+    this.photoError = '';
+    this.cameraError = '';
+    this.capturedSelfiePreview = null;
+    this.capturedSelfieFile = null;
+    this.cameraFacingMode = 'user';
+    this.showCameraModal = true;
+    this.startCameraStream();
+  }
+
+  closeCameraModal(): void {
+    this.showCameraModal = false;
+    this.isStartingCamera = false;
+    this.cameraError = '';
+    this.capturedSelfiePreview = null;
+    this.capturedSelfieFile = null;
+    this.stopCameraStream();
+  }
+
+  switchCamera(): void {
+    if (this.isStartingCamera) {
+      return;
+    }
+    this.cameraFacingMode =
+      this.cameraFacingMode === 'user' ? 'environment' : 'user';
+    this.capturedSelfiePreview = null;
+    this.capturedSelfieFile = null;
+    this.startCameraStream();
+  }
+
+  captureSelfie(): void {
+    const video = this.cameraVideo?.nativeElement;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      this.cameraError = 'Camera is not ready yet. Please wait a moment.';
+      return;
+    }
+
+    const sourceSize = Math.min(video.videoWidth, video.videoHeight);
+    const sx = Math.round((video.videoWidth - sourceSize) / 2);
+    const sy = Math.round((video.videoHeight - sourceSize) / 2);
+    const targetSize = Math.min(sourceSize, 800);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetSize;
+    canvas.height = targetSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      this.cameraError = 'Unable to capture image. Please try again.';
+      return;
+    }
+
+    ctx.drawImage(
+      video,
+      sx,
+      sy,
+      sourceSize,
+      sourceSize,
+      0,
+      0,
+      targetSize,
+      targetSize
+    );
+    const previewUrl = canvas.toDataURL('image/jpeg', 0.9);
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          this.cameraError = 'Unable to capture image. Please try again.';
+          return;
+        }
+        this.capturedSelfieFile = new File(
+          [blob],
+          `trainee-selfie-${Date.now()}.jpg`,
+          { type: 'image/jpeg' }
+        );
+        this.capturedSelfiePreview = previewUrl;
+        this.cameraError = '';
+        this.stopCameraStream();
+      },
+      'image/jpeg',
+      0.9
+    );
+  }
+
+  retakeSelfie(): void {
+    this.capturedSelfiePreview = null;
+    this.capturedSelfieFile = null;
+    this.cameraError = '';
+    this.startCameraStream();
+  }
+
+  uploadCapturedSelfie(): void {
+    if (!this.capturedSelfieFile || !this.capturedSelfiePreview) {
+      return;
+    }
+    const file = this.capturedSelfieFile;
+    const previewUrl = this.capturedSelfiePreview;
+    this.closeCameraModal();
+    this.uploadPhotoFile(file, previewUrl);
+  }
+
+  onCameraFileFallback(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (this.isFormLocked) {
+      if (input) {
+        input.value = '';
+      }
+      return;
+    }
+
+    const file = input?.files?.[0] || null;
+    if (input) {
+      input.value = '';
+    }
+
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      this.photoError = 'Please capture a valid image.';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.photoError = 'Captured image size should not exceed 5MB.';
+      return;
+    }
+
+    this.photoError = '';
+    const reader = new FileReader();
+    reader.onload = () => {
+      const previewUrl = typeof reader.result === 'string' ? reader.result : '';
+      this.uploadPhotoFile(file, previewUrl);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private async startCameraStream(): Promise<void> {
+    this.stopCameraStream();
+    this.isStartingCamera = true;
+    this.cameraError = '';
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: this.cameraFacingMode },
+          width: { ideal: 720 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+
+      if (!this.showCameraModal) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      this.cameraStream = stream;
+      this.isStartingCamera = false;
+
+      setTimeout(() => {
+        const video = this.cameraVideo?.nativeElement;
+        if (video && this.cameraStream) {
+          video.srcObject = this.cameraStream;
+          video.play().catch(() => {});
+        }
+      }, 0);
+    } catch (err: any) {
+      this.isStartingCamera = false;
+      const errName = err?.name || '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        this.cameraError =
+          'Camera permission was denied. Please allow camera access or use Upload Photo.';
+      } else if (
+        errName === 'NotFoundError' ||
+        errName === 'DevicesNotFoundError'
+      ) {
+        this.cameraError =
+          'No camera detected on this device. Please use Upload Photo instead.';
+      } else {
+        this.cameraError =
+          'Unable to start camera. Please try Upload Photo instead.';
+      }
+    }
+  }
+
+  private stopCameraStream(): void {
+    if (this.cameraStream) {
+      this.cameraStream.getTracks().forEach((track) => track.stop());
+      this.cameraStream = null;
+    }
+    const video = this.cameraVideo?.nativeElement;
+    if (video) {
+      video.srcObject = null;
+    }
+  }
+
+  private uploadPhotoFile(file: File, previewUrl: string): void {
+    if (this.requireContactVerification && !this.registrationToken) {
+      this.toastr.error('Please verify your contact number first.', 'Error');
+      return;
+    }
+
+    if (previewUrl) {
+      this.photoPreview = previewUrl;
+    }
     this.setUploadingPhoto(true);
 
-    this.trainingService.uploadTraineeImage(croppedFile, 'trainee').subscribe({
-      next: (response) => {
+    const upload$ = this.requireContactVerification
+      ? this.trainingService.uploadRegistrationPhoto(
+          file,
+          this.registrationToken!,
+          'trainee'
+        )
+      : this.trainingService.uploadTraineeImage(file, 'trainee');
+
+    upload$.subscribe({
+      next: (response: any) => {
         this.setUploadingPhoto(false);
         this.toastr.success('Image uploaded successfully!', 'Success');
-        this.photoId = response.data.photoId;
+        this.photoId = response?.data?.photoId ?? response?.photoId ?? null;
       },
-      error: () => {
+      error: (err) => {
         this.setUploadingPhoto(false);
         this.toastr.error(
-          'Failed to upload trainee image. Try again !',
+          err?.error?.message || 'Failed to upload trainee image. Try again !',
           'Error'
         );
       },
@@ -307,6 +754,196 @@ export class ParticipantFormComponent implements OnDestroy {
   private setUploadingPhoto(value: boolean): void {
     this.isUploadingPhoto = value;
     this.uploadingChange.emit(value);
+  }
+
+  private resetVerificationState(): void {
+    this.isSendingOtp = false;
+    this.isVerifyingOtp = false;
+    this.isCheckingExistingTrainees = false;
+    this.otpSent = false;
+    this.isContactVerified = false;
+    this.isExistingRecordReady = false;
+    this.showExistingTraineeDialog = false;
+    this.existingTrainees = [];
+    this.otpReferenceId = null;
+    this.registrationToken = null;
+    this.otpControl.reset('');
+    this.clearResendCooldown();
+  }
+
+  private fetchExistingTraineesByMobile(mobileNo: string): void {
+    this.isCheckingExistingTrainees = true;
+    this.isExistingRecordReady = false;
+    this.updateFormLockState();
+
+    this.trainingService
+      .getTraineesByMobile(mobileNo, this.registrationToken)
+      .subscribe({
+      next: (res: any) => {
+        this.isCheckingExistingTrainees = false;
+        const records = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+
+        if (records.length > 0) {
+          this.existingTrainees = records;
+          this.showExistingTraineeDialog = true;
+          return;
+        }
+
+        this.existingTrainees = [];
+        this.showExistingTraineeDialog = false;
+        this.isExistingRecordReady = true;
+        this.updateFormLockState();
+      },
+      error: (err) => {
+        this.isCheckingExistingTrainees = false;
+        this.existingTrainees = [];
+        this.showExistingTraineeDialog = false;
+        this.isExistingRecordReady = true;
+        this.updateFormLockState();
+        if (err?.status !== 404) {
+          this.toastr.warning(
+            'Unable to check existing records. Please fill the form manually.'
+          );
+        }
+      },
+    });
+  }
+
+  private applyParticipantData(data: any, fallbackPrefix = 'Mr'): void {
+    const { prefix, name } = this.extractPrefixAndName(
+      data?.name || '',
+      fallbackPrefix
+    );
+    const formattedDob = this.formatDateForInput(data?.dob);
+    const inferredMaritalStatus = this.inferMaritalStatus(data);
+    const currentContact = this.participantForm.get('contactNumber')?.value;
+
+    this.participantForm.patchValue({
+      prefix,
+      name,
+      age: data?.age ?? '',
+      dob: formattedDob,
+      gender: data?.gender ?? '',
+      maritalStatus: inferredMaritalStatus,
+      contactNumber: data?.contactNumber || currentContact || '',
+      fatherName: data?.husbandName || data?.fatherName || '',
+      category: data?.category ?? '',
+      educationalQualification: data?.educationalQualification ?? '',
+      recommendedBy: data?.recommendedBy ?? '',
+      email:
+        data?.email && String(data.email).includes('xxxx')
+          ? 'user@example.com'
+          : data?.email || '',
+      address: data?.traineeAddress ?? data?.address ?? '',
+    });
+
+    this.photoPreview = null;
+    this.photoId = data?.photoId ?? null;
+    if (this.photoId != null) {
+      this.loadPhoto(this.photoId);
+    }
+  }
+
+  private formatDateForInput(dob: string | Date | null | undefined): string {
+    if (!dob) {
+      return '';
+    }
+    if (typeof dob === 'string') {
+      const trimmed = dob.trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+        return trimmed.slice(0, 10);
+      }
+      const parsed = new Date(trimmed);
+      return Number.isNaN(parsed.getTime())
+        ? ''
+        : parsed.toISOString().slice(0, 10);
+    }
+    if (dob instanceof Date && !Number.isNaN(dob.getTime())) {
+      return dob.toISOString().slice(0, 10);
+    }
+    return '';
+  }
+
+  private updateFormLockState(): void {
+    const contactControl = this.participantForm.get('contactNumber');
+
+    if (!this.requireContactVerification) {
+      contactControl?.enable({ emitEvent: false });
+      for (const controlName of this.gatedControlNames) {
+        this.participantForm.get(controlName)?.enable({ emitEvent: false });
+      }
+      return;
+    }
+
+    if (this.isContactVerified) {
+      contactControl?.disable({ emitEvent: false });
+      for (const controlName of this.gatedControlNames) {
+        const control = this.participantForm.get(controlName);
+        if (this.isExistingRecordReady) {
+          control?.enable({ emitEvent: false });
+        } else {
+          control?.disable({ emitEvent: false });
+        }
+      }
+      return;
+    }
+
+    if (this.otpSent) {
+      contactControl?.disable({ emitEvent: false });
+    } else {
+      contactControl?.enable({ emitEvent: false });
+    }
+
+    for (const controlName of this.gatedControlNames) {
+      this.participantForm.get(controlName)?.disable({ emitEvent: false });
+    }
+  }
+
+  private startResendCooldown(): void {
+    this.clearResendCooldown();
+    this.resendCooldown = 30;
+    this.resendTimerId = setInterval(() => {
+      if (this.resendCooldown > 0) {
+        this.resendCooldown--;
+      } else {
+        this.clearResendCooldown();
+      }
+    }, 1000);
+  }
+
+  private clearResendCooldown(): void {
+    if (this.resendTimerId) {
+      clearInterval(this.resendTimerId);
+      this.resendTimerId = undefined;
+    }
+    this.resendCooldown = 0;
+  }
+
+  private inferMaritalStatus(data: any): string {
+    const rawStatus = String(data?.maritalStatus || '').trim().toLowerCase();
+    if (rawStatus === 'married') {
+      return 'Married';
+    }
+    if (rawStatus === 'unmarried') {
+      return 'Unmarried';
+    }
+
+    const gender = String(data?.gender || '').trim().toLowerCase();
+    if (gender !== 'female') {
+      return '';
+    }
+
+    const hasHusbandName = Boolean(String(data?.husbandName || '').trim());
+    if (hasHusbandName) {
+      return 'Married';
+    }
+
+    const hasFatherName = Boolean(String(data?.fatherName || '').trim());
+    return hasFatherName ? 'Unmarried' : '';
   }
 
   private shouldUseHusbandName(

@@ -1,4 +1,173 @@
 <form [formGroup]="participantForm" (ngSubmit)="submitForm()">
+  <!-- Contact Number Verification Section (shown on public QR registration) -->
+  <div *ngIf="requireContactVerification" class="contact-verification-box mb-3">
+    <div class="row align-items-start g-3">
+      <div class="col-lg-6">
+        <label for="verifiedContactNumber" class="form-label">
+          Contact Number <span class="text-danger">*</span>
+        </label>
+        <div class="d-flex align-items-center gap-2">
+          <input
+            type="text"
+            class="form-control"
+            [class.is-invalid]="
+              participantForm.get('contactNumber')?.invalid &&
+              participantForm.get('contactNumber')?.touched
+            "
+            id="verifiedContactNumber"
+            formControlName="contactNumber"
+            placeholder="Enter 10-digit Contact Number"
+            pattern="[0-9]{10}"
+            maxlength="10"
+            (keypress)="allowOnlyNumbers($event)"
+          />
+          <button
+            *ngIf="!otpSent && !isContactVerified"
+            type="button"
+            class="btn btn-primary text-nowrap"
+            (click)="sendOtp()"
+            [disabled]="isSendingOtp"
+          >
+            <span
+              *ngIf="isSendingOtp"
+              class="spinner-border spinner-border-sm me-1"
+              role="status"
+              aria-hidden="true"
+            ></span>
+            {{ isSendingOtp ? 'Sending...' : 'Send OTP' }}
+          </button>
+          <button
+            *ngIf="otpSent || isContactVerified"
+            type="button"
+            class="btn btn-outline-secondary text-nowrap"
+            (click)="changeContactNumber()"
+            [disabled]="isSendingOtp || isVerifyingOtp"
+          >
+            Change
+          </button>
+        </div>
+        <div
+          class="invalid-feedback d-block"
+          *ngIf="
+            participantForm.get('contactNumber')?.invalid &&
+            participantForm.get('contactNumber')?.touched
+          "
+        >
+          <div *ngIf="participantForm.get('contactNumber')?.errors?.['required']">
+            Contact number is required.
+          </div>
+          <div *ngIf="participantForm.get('contactNumber')?.errors?.['pattern']">
+            Contact number must be a valid 10-digit mobile number.
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6" *ngIf="otpSent && !isContactVerified">
+        <label for="contactOtp" class="form-label">
+          Enter OTP <span class="text-danger">*</span>
+        </label>
+        <div class="otp-action-row">
+          <input
+            type="text"
+            class="form-control otp-input"
+            [class.is-invalid]="otpControl.invalid && otpControl.touched"
+            id="contactOtp"
+            [formControl]="otpControl"
+            placeholder="Enter OTP"
+            maxlength="8"
+            (keypress)="allowOnlyNumbers($event)"
+          />
+          <button
+            type="button"
+            class="btn btn-success text-nowrap"
+            (click)="verifyOtp()"
+            [disabled]="isVerifyingOtp || isSendingOtp"
+          >
+            <span
+              *ngIf="isVerifyingOtp"
+              class="spinner-border spinner-border-sm me-1"
+              role="status"
+              aria-hidden="true"
+            ></span>
+            {{ isVerifyingOtp ? 'Verifying...' : 'Verify OTP' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-primary text-nowrap"
+            (click)="resendOtp()"
+            [disabled]="resendCooldown > 0 || isSendingOtp || isVerifyingOtp"
+          >
+            {{ resendCooldown > 0 ? 'Resend (' + resendCooldown + 's)' : 'Resend OTP' }}
+          </button>
+        </div>
+        <div
+          class="invalid-feedback d-block"
+          *ngIf="otpControl.invalid && otpControl.touched"
+        >
+          <div *ngIf="otpControl.errors?.['required']">
+            OTP is required.
+          </div>
+          <div *ngIf="otpControl.errors?.['pattern']">
+            Please enter a valid numeric OTP.
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6" *ngIf="isContactVerified">
+        <label class="form-label d-none d-md-block">&nbsp;</label>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="verified-status-pill">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>Contact number verified</span>
+          </div>
+          <span
+            *ngIf="isCheckingExistingTrainees"
+            class="text-muted small d-inline-flex align-items-center gap-1"
+          >
+            <span
+              class="spinner-border spinner-border-sm text-primary"
+              role="status"
+              aria-hidden="true"
+            ></span>
+            Checking existing records...
+          </span>
+          <button
+            *ngIf="
+              !isCheckingExistingTrainees &&
+              !isExistingRecordReady &&
+              existingTrainees.length > 0
+            "
+            type="button"
+            class="btn btn-outline-primary btn-sm"
+            (click)="reopenExistingTraineeDialog()"
+          >
+            Select Profile
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="verification-lock-hint mt-2" *ngIf="isFormLocked">
+      <i class="bi bi-lock-fill me-1"></i>
+      <span *ngIf="!isContactVerified">
+        Please verify your contact number with OTP to enable the rest of the form.
+      </span>
+      <span *ngIf="isContactVerified && isCheckingExistingTrainees">
+        Checking existing records for your mobile number...
+      </span>
+      <span
+        *ngIf="
+          isContactVerified &&
+          !isCheckingExistingTrainees &&
+          !isExistingRecordReady
+        "
+      >
+        Please select your profile or choose manual entry to enable the rest of the form.
+      </span>
+    </div>
+  </div>
+
+  <div [class.form-fields-locked]="isFormLocked">
   <div class="row">
     <div class="col-md-2">
       <div class="mb-3 mt-md-4">
@@ -107,19 +276,41 @@
     </div>
 
     <div class="col-md-3">
-      <div class="mb-3">
-        <label for="photo" class="form-label">Photo</label>
+      <div class="mb-3 photo-field-wrapper">
+        <label for="photo" class="form-label photo-field-label">Photo</label>
         <div class="photo-upload-container">
-          <div class="photo-preview" (click)="fileInput.click()">
+          <div
+            class="photo-preview"
+            [class.photo-disabled]="isFormLocked"
+            (click)="!isFormLocked && fileInput.click()"
+          >
             <img
               [src]="photoPreview || 'assets/imgs/default-avatar.png'"
               alt="Trainee Photo"
               class="uploaded-photo"
             />
-            <div class="upload-overlay">
-              <i class="bi bi-camera"></i>
+            <div class="upload-overlay" *ngIf="!isFormLocked">
+              <i class="bi bi-image"></i>
               <span>{{ photoPreview ? "Change Photo" : "Upload Photo" }}</span>
             </div>
+          </div>
+          <div class="photo-action-buttons mt-2" *ngIf="!isFormLocked">
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              [disabled]="isUploadingPhoto"
+              (click)="fileInput.click()"
+            >
+              <i class="bi bi-upload me-1"></i>Upload
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="isUploadingPhoto"
+              (click)="openCameraModal()"
+            >
+              <i class="bi bi-camera-fill me-1"></i>Take Selfie
+            </button>
           </div>
           <input
             #fileInput
@@ -127,7 +318,17 @@
             class="d-none"
             id="photo"
             accept="image/*"
+            [disabled]="isFormLocked"
             (change)="onPhotoSelect($event)"
+          />
+          <input
+            #cameraInput
+            type="file"
+            class="d-none"
+            accept="image/*"
+            capture="user"
+            [disabled]="isFormLocked"
+            (change)="onCameraFileFallback($event)"
           />
           <div class="invalid-feedback d-block" *ngIf="photoError">
             {{ photoError }}
@@ -138,7 +339,7 @@
   </div>
 
   <div class="row">
-    <div class="col-md-3">
+    <div [ngClass]="requireContactVerification ? 'col-md-4' : 'col-md-3'">
       <div class="mb-3">
         <label for="maritalStatus" class="form-label">
           Marital Status <span class="text-danger">*</span>
@@ -170,7 +371,7 @@
       </div>
     </div>
 
-    <div class="col-md-3">
+    <div [ngClass]="requireContactVerification ? 'col-md-4' : 'col-md-3'">
       <div class="mb-3">
         <label for="fatherName" class="form-label">
           {{ guardianNameLabel }} <span class="text-danger">*</span>
@@ -209,7 +410,7 @@
       </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-md-3" *ngIf="!requireContactVerification">
       <div class="mb-3">
         <label for="contactNumber" class="form-label">
           Contact Number <span class="text-danger">*</span>
@@ -245,7 +446,7 @@
       </div>
     </div>
 
-    <div class="col-md-3">
+    <div [ngClass]="requireContactVerification ? 'col-md-4' : 'col-md-3'">
       <div class="mb-3">
         <label for="age" class="form-label">
           Age <span class="text-danger">*</span>
@@ -445,6 +646,8 @@
     </div>
   </div>
 
+  </div>
+
   <div class="participant-form-actions">
     <button
       *ngIf="showCancelButton"
@@ -458,7 +661,7 @@
       type="submit"
       class="btn"
       [ngClass]="submitButtonClass"
-      [disabled]="isSubmitting || isUploadingPhoto"
+      [disabled]="isSubmitting || isUploadingPhoto || isFormLocked"
     >
       {{ isSubmitting ? 'Submitting...' : submitButtonText }}
     </button>
@@ -476,3 +679,176 @@
   (canceled)="onPhotoCropCanceled()"
   (cropped)="onPhotoCropApplied($event)"
 ></app-image-cropper-modal>
+
+<!-- Camera / Selfie Modal -->
+<div
+  class="camera-modal-backdrop"
+  *ngIf="showCameraModal"
+  (click)="closeCameraModal()"
+>
+  <div class="camera-modal-card" (click)="$event.stopPropagation()">
+    <div class="camera-modal-header">
+      <h5 class="camera-modal-title">Take Selfie</h5>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Close"
+        (click)="closeCameraModal()"
+      ></button>
+    </div>
+
+    <div class="camera-modal-body">
+      <div *ngIf="cameraError" class="alert alert-danger mb-0">
+        {{ cameraError }}
+      </div>
+
+      <div *ngIf="!cameraError" class="camera-stage">
+        <div *ngIf="isStartingCamera" class="camera-loading">
+          <div class="spinner-border text-light" role="status">
+            <span class="visually-hidden">Starting camera...</span>
+          </div>
+          <span class="mt-2 small">Starting camera...</span>
+        </div>
+
+        <video
+          #cameraVideo
+          *ngIf="!capturedSelfiePreview"
+          autoplay
+          playsinline
+          muted
+          class="camera-video"
+          [class.selfie-mirror]="cameraFacingMode === 'user'"
+          [class.d-none]="isStartingCamera"
+        ></video>
+
+        <img
+          *ngIf="capturedSelfiePreview"
+          [src]="capturedSelfiePreview"
+          alt="Captured Selfie"
+          class="camera-captured-preview"
+        />
+      </div>
+    </div>
+
+    <div class="camera-modal-footer">
+      <ng-container *ngIf="!capturedSelfiePreview && !cameraError">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          [disabled]="isStartingCamera"
+          (click)="switchCamera()"
+        >
+          <i class="bi bi-arrow-repeat me-1"></i>Switch Camera
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="isStartingCamera"
+          (click)="captureSelfie()"
+        >
+          <i class="bi bi-camera-fill me-1"></i>Capture
+        </button>
+      </ng-container>
+
+      <ng-container *ngIf="capturedSelfiePreview">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          (click)="retakeSelfie()"
+        >
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Retake
+        </button>
+        <button
+          type="button"
+          class="btn btn-success"
+          (click)="uploadCapturedSelfie()"
+        >
+          <i class="bi bi-cloud-upload me-1"></i>Use &amp; Upload
+        </button>
+      </ng-container>
+
+      <button
+        *ngIf="cameraError"
+        type="button"
+        class="btn btn-secondary"
+        (click)="closeCameraModal()"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Existing Trainee Selection Dialog -->
+<div
+  class="existing-trainee-modal-backdrop"
+  *ngIf="showExistingTraineeDialog"
+>
+  <div class="existing-trainee-modal-card" (click)="$event.stopPropagation()">
+    <div class="existing-trainee-modal-header">
+      <div>
+        <h5 class="existing-trainee-modal-title">Select Who You Are</h5>
+        <p class="existing-trainee-modal-subtitle">
+          We found {{ existingTrainees.length }} existing record(s) for
+          <strong>{{ participantForm.get('contactNumber')?.value }}</strong>.
+          Select your profile to auto-fill your details, or continue manually.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Close"
+        (click)="continueWithoutSelection()"
+      ></button>
+    </div>
+
+    <div class="existing-trainee-list">
+      <button
+        type="button"
+        class="existing-trainee-item"
+        *ngFor="let record of existingTrainees"
+        (click)="selectExistingTrainee(record)"
+      >
+        <div class="existing-trainee-item-main">
+          <div class="existing-trainee-name-row">
+            <span class="existing-trainee-name">{{ record.name || 'Unnamed Participant' }}</span>
+            <span *ngIf="record.uin" class="existing-trainee-uin">
+              UIN: {{ record.uin }}
+            </span>
+          </div>
+          <div class="existing-trainee-meta">
+            <span>
+              <strong>{{ record.husbandName ? 'Husband' : 'Father' }}:</strong>
+              {{ record.husbandName || record.fatherName || '-' }}
+            </span>
+            <span>
+              <strong>Gender:</strong> {{ record.gender || '-' }}
+            </span>
+            <span>
+              <strong>DOB:</strong> {{ formatDisplayDate(record.dob) }}
+            </span>
+            <span *ngIf="record.email">
+              <strong>Email:</strong> {{ record.email }}
+            </span>
+            <span *ngIf="record.traineeAddress">
+              <strong>Address:</strong> {{ record.traineeAddress }}
+            </span>
+          </div>
+        </div>
+        <span class="existing-trainee-select-cta">
+          Select <i class="bi bi-chevron-right"></i>
+        </span>
+      </button>
+    </div>
+
+    <div class="existing-trainee-modal-footer">
+      <button
+        type="button"
+        class="btn btn-outline-secondary"
+        (click)="continueWithoutSelection()"
+      >
+        None of these — Fill Manually
+      </button>
+    </div>
+  </div>
+</div>

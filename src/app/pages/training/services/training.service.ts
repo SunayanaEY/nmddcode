@@ -44,6 +44,47 @@ export class TrainingService {
     const url = `${this.apiUrl}/trainees/manual-upload`;
     return this.http.post(url, participants, { responseType: 'text' });
   }
+  saveTraineeAfterOtp(payload: {
+    registrationToken: string;
+    trainee: any;
+  }): Observable<any> {
+    const url = `${this.apiUrl}/trainees/save-after-otp`;
+    return this.http.post<any>(url, payload);
+  }
+  sendRegistrationOtp(
+    mobileNo: string
+  ): Observable<{ message: string; referenceId: string }> {
+    const url = `${this.apiUrl}/trainees/send-registration-otp`;
+    return this.http.post<{ message: string; referenceId: string }>(url, {
+      mobileNo,
+    });
+  }
+  verifyRegistrationOtp(
+    referenceId: string,
+    otp: string
+  ): Observable<{ message: string; registrationToken: string }> {
+    const url = `${this.apiUrl}/trainees/verify-registration-otp`;
+    return this.http.post<{ message: string; registrationToken: string }>(
+      url,
+      { referenceId, otp }
+    );
+  }
+  getTraineesByMobile(
+    mobileNo: string,
+    registrationToken?: string | null
+  ): Observable<any[]> {
+    const url = `${this.apiUrl}/trainees/by-mobile`;
+    const headers = registrationToken
+      ? new HttpHeaders({
+          'X-Registration-Token': registrationToken,
+        })
+      : undefined;
+
+    return this.http.get<any[]>(url, {
+      params: { mobileNo },
+      ...(headers ? { headers } : {}),
+    });
+  }
   uploadTraineeImage(file: File, photoType?: string): Observable<PhotoUploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
@@ -65,6 +106,28 @@ export class TrainingService {
       `${this.url}photos/upload`,
       formData,
       options
+    );
+  }
+  uploadRegistrationPhoto(
+    file: File,
+    registrationToken: string,
+    photoType?: string
+  ): Observable<any> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    if (photoType) {
+      formData.append('photoType', photoType);
+    }
+
+    return this.http.post<any>(
+      `${this.apiUrl}/trainees/upload-registration-photo`,
+      formData,
+      {
+        headers: new HttpHeaders({
+          'X-Registration-Token': registrationToken,
+        }),
+      }
     );
   }
   downloadTraineeImage(photoId: number) {

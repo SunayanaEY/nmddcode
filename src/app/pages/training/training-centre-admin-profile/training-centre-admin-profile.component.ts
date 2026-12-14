@@ -94,6 +94,7 @@ export class TrainingCentreAdminProfileComponent implements OnInit {
   instituteTypes = [
     { value: 'Government Owned', label: 'Government Owned' },
     { value: 'Other Organizations', label: 'Other Organizations' },
+    { value: 'University', label: 'University' },
   ];
 
   instituteGrades: string[] = ['A', 'B', 'A+'];

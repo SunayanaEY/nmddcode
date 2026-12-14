@@ -81,33 +81,44 @@ export class PublicParticipantRegistrationComponent implements OnInit {
   onParticipantSubmitted(event: {
     participant: Participant;
     prefix: string;
+    registrationToken?: string | null;
   }): void {
     if (!this.trainingId) {
       this.toastr.error('Missing training ID.', 'Error');
       return;
     }
 
+    if (!event.registrationToken) {
+      this.toastr.error('Please verify your contact number first.', 'Error');
+      return;
+    }
+
     const { address, ...participant } = event.participant;
-    const payload = [
-      {
+    const payload = {
+      registrationToken: event.registrationToken,
+      trainee: {
         ...participant,
         fatherName: participant.husbandName ? null : participant.fatherName,
         husbandName: participant.husbandName ?? null,
+        mobileNo: participant.contactNumber,
         traineeAddress: address ?? '',
         trainingId: this.trainingId,
         trainingInstituteId: this.trainingDetails?.trainingInstituteId ?? null,
         photoId: participant.photoId ?? null,
       },
-    ];
+    };
 
     this.isSubmitting = true;
-    this.trainingService.submitTrainees(payload).subscribe({
-      next: () => {
+    this.trainingService.saveTraineeAfterOtp(payload).subscribe({
+      next: (res) => {
         this.isSubmitting = false;
         this.lastSubmittedName = event.participant.name;
         this.isSubmittedSuccess = true;
         this.participantFormComponent?.resetForm();
-        this.toastr.success('Participant registered successfully!', 'Success');
+        this.toastr.success(
+          res?.message || 'Participant registered successfully!',
+          'Success'
+        );
       },
       error: (err) => {
         this.isSubmitting = false;

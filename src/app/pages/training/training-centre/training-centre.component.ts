@@ -84,6 +84,7 @@ export class TrainingCentreComponent implements OnInit {
   instituteTypes = [
     { value: 'Government Owned', label: 'Government Owned' },
     { value: 'Other Organizations', label: 'Other Organizations' },
+    { value: 'University', label: 'University' },
   ];
   instituteGrades: string[] = ['A', 'B', 'A+'];
   organizations: any[] = [];
@@ -990,7 +991,7 @@ export class TrainingCentreComponent implements OnInit {
     const finalDistrictId = newDistrictId || originalDistrictId;
 
     let finalInstituteOwnedBy = null;
-    if (updatedData.instituteType !== 'Government Owned' && updatedData.organizationId) {
+    if (updatedData.instituteType === 'Other Organizations' && updatedData.organizationId) {
       const selectedOrg = this.organizations?.find(
         (org: any) => org.id === updatedData.organizationId
       );
@@ -1017,7 +1018,7 @@ export class TrainingCentreComponent implements OnInit {
       instituteGrade: updatedData.instituteGrade || '',
       instituteOwnedBy: finalInstituteOwnedBy,
       organizationId:
-        updatedData.instituteType === 'Government Owned'
+        updatedData.instituteType !== 'Other Organizations'
           ? null
           : updatedData.organizationId !== undefined &&
             updatedData.organizationId !== null
