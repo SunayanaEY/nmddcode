@@ -150,11 +150,13 @@ export class TrainingCertificateGenerationComponent
   signatureValidationError: string = '';
   logoValidationError: string = '';
   signatureFieldErrors: {
-    [key: number]: {
-      name: boolean;
-      designation: boolean;
-      organization: boolean;
-    };
+    [key: number]:
+      | {
+          name: boolean;
+          designation: boolean;
+          organization: boolean;
+        }
+      | undefined;
   } = {};
 
   previewData: any = null;

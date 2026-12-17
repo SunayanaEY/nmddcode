@@ -1,0 +1,84 @@
+<div class="modal-backdrop" *ngIf="isOpen" (click)="closeModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-top-accent" [ngClass]="config.type"></div>
+
+    <div class="modal-header" [ngClass]="config.type">
+      <div class="modal-header-icon" [ngClass]="config.type">
+        <i [class]="config.iconClass || getDefaultIcon(config.type)"></i>
+      </div>
+      <div class="modal-header-text">
+        <h4 class="modal-title">{{ config.title | translate }}</h4>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeModal()" [title]="'Close' | translate">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="modal-body" *ngIf="hasBodyContent">
+      <div *ngIf="config.subtitle" class="modal-body-subtitle mb-3" [ngClass]="config.type">
+        <i class="fa-solid fa-circle-question subtitle-icon" *ngIf="config.type === 'confirm'"></i>
+        <i class="fa-solid fa-circle-info subtitle-icon" *ngIf="config.type === 'validation'"></i>
+        <span>{{ config.subtitle | translate }}</span>
+      </div>
+
+      <div *ngIf="config.type === 'status-update'" class="form-group mb-3">
+        <label class="form-label fw-semibold">{{ 'Select New Status' | translate }}</label>
+        <select class="form-select custom-input" [(ngModel)]="statusSelect">
+          <option value="Pending">{{ 'Pending' | translate }}</option>
+          <option value="Resolved">{{ 'Resolved' | translate }}</option>
+          <option value="Closed">{{ 'Closed' | translate }}</option>
+        </select>
+      </div>
+
+      <div *ngIf="config.message" class="message-callout-box mb-3">
+        <i class="fa-solid fa-circle-info message-box-icon"></i>
+        <div class="message-box-content">{{ config.message | translate }}</div>
+      </div>
+
+      <div *ngIf="config.errors && config.errors.length > 0" class="validation-errors-box mb-3">
+        <div class="validation-title">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>{{ 'Please check the following details:' | translate }}</span>
+        </div>
+        <ul class="validation-errors-list">
+          <li *ngFor="let err of config.errors">
+            <i class="fa-solid fa-circle-dot err-bullet-icon"></i>
+            <span>{{ err | translate }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div *ngIf="config.showCommentField || config.type === 'info-request'" class="form-group">
+        <label class="form-label fw-semibold">
+          {{ (config.commentLabel || 'Remarks / Message Note') | translate }}
+        </label>
+        <textarea
+          class="form-control custom-input"
+          rows="3"
+          [(ngModel)]="commentValue"
+          [placeholder]="(config.commentPlaceholder || 'Add relevant details or comments...') | translate"
+        ></textarea>
+      </div>
+
+      <div *ngIf="config.type === 'success' && !config.message" class="success-message-box">
+        <i class="fa-solid fa-circle-check fs-2 mb-2 d-block"></i>
+        <p class="text-muted fw-medium small m-0">{{ 'Action completed successfully.' | translate }}</p>
+      </div>
+
+      <div *ngIf="(config.type === 'failure' || config.type === 'error') && !config.message && (!config.errors || config.errors.length === 0)" class="failure-message-box text-center p-3">
+        <i class="fa-solid fa-circle-xmark fs-2 mb-2 d-block"></i>
+        <p class="text-muted fw-medium small m-0">{{ 'An error occurred while processing your request.' | translate }}</p>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-cancel" (click)="closeModal()" *ngIf="!config.hideCancelBtn" [disabled]="isProcessing">
+        {{ (config.cancelText || 'Cancel') | translate }}
+      </button>
+      <button type="button" class="btn btn-confirm" (click)="onConfirm()" [disabled]="isProcessing">
+        <i class="fa-solid fa-spinner fa-spin me-2" *ngIf="isProcessing"></i>
+        {{ (config.confirmText || 'Confirm') | translate }}
+      </button>
+    </div>
+  </div>
+</div>

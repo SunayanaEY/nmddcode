@@ -1,0 +1,327 @@
+<div class="grievance-page">
+  <div class="grievance-container">
+    <app-breadcrumb [items]="breadcrumbItems"></app-breadcrumb>
+
+    <!-- Top Navigation Header Bar -->
+    <div class="top-header-bar mb-4">
+      <div class="header-left">
+        <button type="button" class="btn-header-back" (click)="goBack()" [title]="'Back to My Grievances' | translate">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>{{ 'Back' | translate }}</span>
+        </button>
+        <div class="header-title-wrapper">
+          <div class="header-icon-badge">
+            <i class="fa-solid fa-headset"></i>
+          </div>
+          <div>
+            <h2 class="header-title">{{ 'Raise a Grievance' | translate }}</h2>
+            <p class="header-subtitle">{{ 'Report an issue or request assistance from the Vidyapeeth support team' | translate }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="badge header-ticket-badge">
+          <i class="fa-solid fa-ticket"></i> {{ 'New Ticket' | translate }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Form Layout Row -->
+    <div class="row g-4">
+      <!-- Main Left Section: Grievance Details Form -->
+      <div class="col-lg-8">
+        <div class="card form-card shadow-sm">
+          <div class="card-header-styled">
+            <div class="d-flex align-items-center gap-2">
+              <span class="header-accent-dot"></span>
+              <h5 class="card-title text-navy fw-bold m-0">{{ 'Grievance Information' | translate }}</h5>
+            </div>
+          </div>
+
+          <div class="card-body p-4">
+            <form [formGroup]="grievanceForm" (ngSubmit)="openConfirmModal()" novalidate>
+              <!-- Grievance ID Pill Card -->
+              <div class="id-banner-card mb-4">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                  <div class="d-flex align-items-center gap-3">
+                    <div class="id-icon-circle">
+                      <i class="fa-solid fa-ticket"></i>
+                    </div>
+                    <div>
+                      <span class="banner-kicker d-block">{{ 'Grievance Ticket ID' | translate }}</span>
+                      <span class="font-monospace fw-bold text-navy">{{ 'Assigned automatically upon submission' | translate }}</span>
+                    </div>
+                  </div>
+                  <span class="badge auto-assigned-badge">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> {{ 'Auto-generated ID' | translate }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Issue Category & Subject Row -->
+              <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold text-navy small mb-1 d-flex align-items-center justify-content-between">
+                    <span>{{ 'Issue Category' | translate }} <span class="required-asterisk">*</span></span>
+                  </label>
+                  <div class="field-boundary-wrapper" [class.has-error]="f['category'].touched && f['category'].invalid">
+                    <div class="input-group">
+                      <span class="input-group-text field-icon"><i class="fa-solid fa-layer-group"></i></span>
+                      <select
+                        class="form-select custom-select"
+                        formControlName="category"
+                        [class.is-invalid]="f['category'].touched && f['category'].invalid"
+                      >
+                        <option value="" disabled>{{ 'Select Category...' | translate }}</option>
+                        <option *ngFor="let cat of categoryObjects" [value]="cat.id">{{ cat.name }}</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="error-boundary-msg" *ngIf="f['category'].touched && f['category'].invalid">
+                    <i class="fa-solid fa-circle-exclamation me-1"></i>
+                    {{ 'Please select an issue category.' | translate }}
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold text-navy small mb-1 d-flex align-items-center justify-content-between">
+                    <span>{{ 'Issue Subject' | translate }} <span class="required-asterisk">*</span></span>
+                    <span class="small font-monospace" [class.text-danger]="subjectLength > 150" [class.text-muted]="subjectLength <= 150">
+                      {{ subjectLength }}/150
+                    </span>
+                  </label>
+                  <div class="field-boundary-wrapper" [class.has-error]="f['subject'].touched && f['subject'].invalid">
+                    <div class="input-group">
+                      <span class="input-group-text field-icon"><i class="fa-solid fa-pen-nib"></i></span>
+                      <input
+                        type="text"
+                        class="form-control custom-input"
+                        formControlName="subject"
+                        maxlength="150"
+                        [placeholder]="'e.g. Certificate download fails after approval' | translate"
+                        [class.is-invalid]="f['subject'].touched && f['subject'].invalid"
+                      />
+                    </div>
+                  </div>
+                  <div class="error-boundary-msg" *ngIf="f['subject'].touched && f['subject'].invalid">
+                    <i class="fa-solid fa-circle-exclamation me-1"></i>
+                    <span *ngIf="f['subject'].errors?.['required']">{{ 'Subject is required.' | translate }}</span>
+                    <span *ngIf="f['subject'].errors?.['maxlength']">{{ 'Subject cannot exceed 150 characters.' | translate }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Description of Issue -->
+              <div class="mb-4">
+                <label class="form-label fw-semibold text-navy small mb-1 d-flex align-items-center justify-content-between">
+                  <span>{{ 'Description of Issue' | translate }} <span class="required-asterisk">*</span></span>
+                  <span class="small font-monospace" [class.text-danger]="descriptionLength > 3000" [class.text-muted]="descriptionLength <= 3000">
+                    {{ descriptionLength }}/3000
+                  </span>
+                </label>
+                <div class="field-boundary-wrapper" [class.has-error]="f['description'].touched && f['description'].invalid">
+                  <textarea
+                    class="form-control custom-textarea"
+                    rows="4"
+                    maxlength="3000"
+                    formControlName="description"
+                    [placeholder]="'Please describe the issue in detail, including steps to reproduce, expected result, and error details...' | translate"
+                    [class.is-invalid]="f['description'].touched && f['description'].invalid"
+                  ></textarea>
+                </div>
+                <div class="error-boundary-msg" *ngIf="f['description'].touched && f['description'].invalid">
+                  <i class="fa-solid fa-circle-exclamation me-1"></i>
+                  <span *ngIf="f['description'].errors?.['required']">{{ 'Detailed description is required so our team can assist you effectively.' | translate }}</span>
+                  <span *ngIf="f['description'].errors?.['maxlength']">{{ 'Description cannot exceed 3000 characters.' | translate }}</span>
+                </div>
+              </div>
+
+              <!-- Signed-in Account Context -->
+              <div class="user-info-section mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <h6 class="section-subtitle fw-bold m-0 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-user-check"></i>
+                    <span>{{ 'Account Details' | translate }}</span>
+                  </h6>
+                  <span class="small text-muted">{{ 'Organisation, contact & location are linked automatically from your account.' | translate }}</span>
+                </div>
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <div class="info-input-card card-teal">
+                      <span class="info-card-label"><i class="fa-solid fa-user me-1"></i> {{ 'Username' | translate }}</span>
+                      <input type="text" class="info-card-value" formControlName="username" readonly />
+                    </div>
+                  </div>
+                  <div class="col-md-4">
+                    <div class="info-input-card card-blue">
+                      <span class="info-card-label"><i class="fa-solid fa-id-badge me-1"></i> {{ 'Role' | translate }}</span>
+                      <input type="text" class="info-card-value" formControlName="roleLabel" readonly />
+                    </div>
+                  </div>
+                  <div class="col-md-4">
+                    <div class="info-input-card card-amber">
+                      <span class="info-card-label"><i class="fa-solid fa-envelope me-1"></i> {{ 'Email' | translate }}</span>
+                      <input type="text" class="info-card-value" formControlName="email" readonly />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Evidence / Attachments Dropzone -->
+              <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <label class="form-label fw-semibold text-navy small m-0">
+                    <i class="fa-solid fa-paperclip me-1"></i>
+                    {{ 'Evidence / Attachments' | translate }} <span class="text-muted fw-normal">{{ '(Optional)' | translate }}</span>
+                  </label>
+                  <span class="badge file-count-badge">
+                    {{ uploadedFiles.length }}/5 {{ 'Files' | translate }}
+                  </span>
+                </div>
+
+                <div
+                  class="dropzone-box"
+                  [class.dragging]="isDragging"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave($event)"
+                  (drop)="onDrop($event)"
+                >
+                  <div class="dropzone-content">
+                    <div class="dropzone-icon">
+                      <i class="fa-solid fa-cloud-arrow-up" *ngIf="uploadingCount === 0"></i>
+                      <i class="fa-solid fa-spinner fa-spin" *ngIf="uploadingCount > 0"></i>
+                    </div>
+                    <div class="dropzone-text">
+                      <h6 class="fw-bold m-0">
+                        <ng-container *ngIf="uploadingCount === 0">
+                          {{ 'Drag & drop files here or' | translate }}
+                          <label for="fileInput" class="upload-link">{{ 'browse files' | translate }}</label>
+                        </ng-container>
+                        <ng-container *ngIf="uploadingCount > 0">
+                          {{ 'Uploading' | translate }} {{ uploadingCount }} {{ 'file(s)...' | translate }}
+                        </ng-container>
+                      </h6>
+                      <p class="small text-muted m-0 mt-1">
+                        {{ 'Supported:' | translate }}
+                        <span class="format-pill">JPG</span>
+                        <span class="format-pill">PNG</span>
+                        <span class="format-pill">PDF</span>
+                        <span class="format-pill">DOCX</span>
+                        <span class="format-pill">XLS</span>
+                        <span class="format-pill">XLSX</span>
+                        {{ '(Max 10 MB per file)' | translate }}
+                      </p>
+                    </div>
+                    <input
+                      #fileInput
+                      type="file"
+                      id="fileInput"
+                      class="d-none"
+                      multiple
+                      (change)="onFileSelected($event)"
+                      accept=".jpg,.jpeg,.png,.pdf,.docx,.xls,.xlsx"
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary-accent btn-add-files ms-auto"
+                      (click)="fileInput.click()"
+                      [disabled]="uploadedFiles.length + uploadingCount >= 5"
+                    >
+                      <i class="fa-solid fa-plus"></i> {{ 'Add File' | translate }}
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Uploaded File Chips -->
+                <div class="uploaded-chips-list mt-3" *ngIf="uploadedFiles.length > 0">
+                  <div class="uploaded-chip" *ngFor="let file of uploadedFiles; let i = index">
+                    <div class="chip-file-badge">
+                      <i class="fa-solid fa-file"></i>
+                    </div>
+                    <span class="chip-name" [title]="file.fileName">{{ file.fileName }}</span>
+                    <span class="chip-size">({{ file.fileSize }})</span>
+                    <button type="button" class="chip-remove-btn" (click)="removeFile(i)" [title]="'Remove attachment' | translate">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Form Action Buttons -->
+              <div class="d-flex justify-content-end align-items-center gap-3 pt-3 border-top">
+                <button type="button" class="btn btn-light btn-cancel-lg" (click)="onCancel()">
+                  <i class="fa-solid fa-rotate-left"></i> {{ 'Reset' | translate }}
+                </button>
+                <button type="submit" class="btn btn-primary-accent btn-submit-lg" [disabled]="isSubmitting || uploadingCount > 0">
+                  <i class="fa-solid fa-paper-plane" *ngIf="!isSubmitting"></i>
+                  <i class="fa-solid fa-spinner fa-spin" *ngIf="isSubmitting"></i>
+                  {{ 'Submit Grievance' | translate }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side Information Cards -->
+      <div class="col-lg-4">
+        <div class="card info-card tip-card mb-4 shadow-sm">
+          <div class="card-body p-4">
+            <div class="info-card-header mb-3">
+              <div class="info-card-icon">
+                <i class="fa-solid fa-lightbulb"></i>
+              </div>
+              <div>
+                <h5 class="info-card-title text-navy fw-bold m-0">{{ 'Submission Tips' | translate }}</h5>
+                <span class="tip-subtitle fw-semibold">{{ 'Follow these steps for faster resolution' | translate }}</span>
+              </div>
+            </div>
+            <ul class="info-tips-list">
+              <li>
+                <span class="tip-num">1</span>
+                <span>{{ 'Select the exact Issue Category to route your ticket directly to the right team.' | translate }}</span>
+              </li>
+              <li>
+                <span class="tip-num">2</span>
+                <span>{{ 'Provide a clear Subject and details of what went wrong.' | translate }}</span>
+              </li>
+              <li>
+                <span class="tip-num">3</span>
+                <span>{{ 'Attach relevant Screenshots or Documents if applicable (Max 5 files).' | translate }}</span>
+              </li>
+              <li>
+                <span class="tip-num">4</span>
+                <span>{{ 'Track real-time status updates and admin remarks under My Grievances.' | translate }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card info-card support-card mb-4 shadow-sm">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center gap-3">
+              <div class="support-icon-badge">
+                <i class="fa-solid fa-shield-halved"></i>
+              </div>
+              <div>
+                <h6>{{ 'Vidyapeeth Grievance Desk' | translate }}</h6>
+                <p>{{ 'Center Admin Review Portal' | translate }}</p>
+                <div class="support-note">
+                  <i class="fa-solid fa-clock"></i>
+                  <span>{{ 'Submitted tickets are reviewed by Center Admin' | translate }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-action-modal
+  [isOpen]="isModalOpen"
+  [config]="modalConfig"
+  (confirm)="onModalConfirm()"
+  (cancel)="isModalOpen = false"
+></app-action-modal>

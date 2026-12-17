@@ -339,6 +339,73 @@
         }}</span>
       </a>
 
+      <!-- Grievance Management (Center Admin - Role 1) -->
+      <a
+        class="sidebar-link d-flex align-items-center mb-2 fw-bold"
+        [routerLink]="['all-grievances']"
+        routerLinkActive="active"
+        [attr.title]="collapsed ? 'Grievance Management' : null"
+        *ngIf="isRole1User()"
+      >
+        <i class="bi bi-headset me-2"></i>
+        <span class="sidebar-label" *ngIf="!collapsed">{{
+          "Grievance Management" | translate
+        }}</span>
+      </a>
+
+      <!-- Grievances Dropdown (Institute Head, Training Manager, State Head, Organization Head - Roles 3, 4, 5, 6) -->
+      <div
+        class="sidebar-dropdown"
+        *ngIf="isRole3User() || isRole4User() || isRole5User() || isRole6User()"
+      >
+        <a
+          class="sidebar-link d-flex align-items-center mb-2 fw-bold"
+          (click)="toggleGrievances()"
+          [class.active]="grievancesExpanded"
+          [attr.title]="collapsed ? 'Grievances' : null"
+          style="cursor: pointer"
+        >
+          <i class="bi bi-headset me-2"></i>
+          <span class="sidebar-label" *ngIf="!collapsed">{{
+            "Grievances" | translate
+          }}</span>
+          <i
+            class="bi bi-chevron-down ms-auto dropdown-arrow"
+            *ngIf="!collapsed"
+            [class.rotated]="grievancesExpanded"
+          ></i>
+        </a>
+
+        <div
+          class="submenu"
+          [class.expanded]="grievancesExpanded && !collapsed"
+        >
+          <a
+            class="sidebar-link submenu-link d-flex align-items-center mb-1"
+            [routerLink]="['raise-grievance']"
+            routerLinkActive="active"
+            [attr.title]="collapsed ? 'Raise a Grievance' : null"
+          >
+            <i class="bi bi-plus-circle me-2"></i>
+            <span class="sidebar-label" *ngIf="!collapsed">{{
+              "Raise a Grievance" | translate
+            }}</span>
+          </a>
+
+          <a
+            class="sidebar-link submenu-link d-flex align-items-center mb-1"
+            [routerLink]="['my-grievances']"
+            routerLinkActive="active"
+            [attr.title]="collapsed ? 'My Grievance' : null"
+          >
+            <i class="bi bi-list-check me-2"></i>
+            <span class="sidebar-label" *ngIf="!collapsed">{{
+              "My Grievance" | translate
+            }}</span>
+          </a>
+        </div>
+      </div>
+
       <!-- Change Password -->
       <a
         class="sidebar-link d-flex align-items-center mb-2 fw-bold"

@@ -1,0 +1,57 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between p-3 gap-2 border-top pagination-container bg-white">
+  <div class="small text-slate-600 font-medium text-nowrap">
+    {{ 'Showing' | translate }} {{ startItem }} {{ 'to' | translate }} {{ endItem }} {{ 'of' | translate }} {{ totalItems }} {{ 'entries' | translate }}
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary text-nowrap px-3 py-1 font-semibold btn-pag"
+      (click)="goPrev()"
+      [disabled]="currentPage <= 1"
+    >
+      {{ 'Prev' | translate }}
+    </button>
+
+    <div class="small text-slate-600 font-medium text-nowrap">
+      {{ 'Page' | translate }} {{ currentPage }} {{ 'of' | translate }} {{ totalPages }}
+    </div>
+
+    <div class="d-flex align-items-center gap-2 text-nowrap">
+      <label class="small text-slate-600 font-medium mb-0">{{ 'Go to' | translate }}</label>
+      <input
+        type="number"
+        class="form-control form-control-sm text-center font-medium pag-input"
+        style="width: 75px"
+        [ngModel]="goToPageInput"
+        (ngModelChange)="onGoToChange($event)"
+        [min]="1"
+        [max]="totalPages"
+        [disabled]="totalPages <= 1"
+      />
+    </div>
+
+    <div class="d-flex align-items-center gap-2 text-nowrap">
+      <label class="small text-slate-600 font-medium mb-0">{{ 'Size' | translate }}</label>
+      <select
+        class="form-select form-select-sm font-medium pag-select"
+        style="width: 85px"
+        [ngModel]="pageSize"
+        (ngModelChange)="onSizeChange($event)"
+      >
+        <option *ngFor="let s of pageSizeOptions" [ngValue]="s">
+          {{ s }}
+        </option>
+      </select>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary text-nowrap px-3 py-1 font-semibold btn-pag"
+      (click)="goNext()"
+      [disabled]="currentPage >= totalPages"
+    >
+      {{ 'Next' | translate }}
+    </button>
+  </div>
+</div>

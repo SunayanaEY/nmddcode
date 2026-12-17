@@ -1,0 +1,250 @@
+<div class="grievance-page">
+  <div class="grievance-container">
+    <app-breadcrumb [items]="breadcrumbItems"></app-breadcrumb>
+
+    <!-- Loading State -->
+    <div class="card details-card p-5 text-center" *ngIf="isLoading">
+      <i class="fa-solid fa-spinner fa-spin fs-3 text-primary-accent mb-2 d-block"></i>
+      <span class="text-muted fw-medium">{{ 'Loading grievance details...' | translate }}</span>
+    </div>
+
+    <ng-container *ngIf="!isLoading && grievance">
+      <!-- Top Navigation Header Card -->
+      <div class="header mb-3">
+        <div class="header-left">
+          <button type="button" (click)="goBack()" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>{{ (isAdmin ? 'Back to Grievance List' : 'Back to My Grievances') | translate }}</span>
+          </button>
+          <div class="header-text ms-2">
+            <h1 class="header-title">{{ 'Grievance Details' | translate }}</h1>
+            <p class="header-subtitle">{{ 'View grievance details, attachments, and resolution status' | translate }}</p>
+          </div>
+        </div>
+        <div class="header-right d-flex align-items-center gap-2" *ngIf="!isAdmin">
+          <a routerLink="/admin/raise-grievance" class="btn btn-raise-new">
+            <i class="fa-solid fa-plus"></i> <span>{{ 'Raise New Grievance' | translate }}</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Grievance ID Header Banner -->
+      <div class="card id-banner-card mb-3">
+        <div class="banner-accent-line"></div>
+        <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <h4 class="grievance-id-text font-monospace fw-bold text-navy m-0">{{ grievance.id }}</h4>
+              <button type="button" class="btn btn-sm btn-icon p-0 ms-1" (click)="copyGrievanceId()" [title]="'Copy ID' | translate">
+                <i class="fa-regular fa-copy"></i>
+              </button>
+            </div>
+            <div class="small text-muted fw-medium">
+              <i class="fa-regular fa-calendar-check me-1"></i> {{ 'Submitted' | translate }}: {{ grievance.submittedOn }}
+              <span class="mx-2">|</span>
+              <i class="fa-solid fa-clock-rotate-left me-1"></i> {{ 'Updated' | translate }}: {{ grievance.lastUpdated }}
+            </div>
+          </div>
+          <span class="status-pill-lg" [ngClass]="getStatusBadgeClass(grievance.status)">
+            <i class="fa-solid fa-circle status-dot"></i><span>{{ grievance.status | translate }}</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <!-- Left Main Column (Details, Attachments) -->
+        <div [ngClass]="isAdmin ? 'col-lg-8' : 'col-12'">
+          <!-- Issue Information Card -->
+          <div class="card details-card mb-3">
+            <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+              <div class="d-flex align-items-center gap-2">
+                <div class="section-icon-box icon-info">
+                  <i class="fa-solid fa-circle-info"></i>
+                </div>
+                <h6 class="card-title text-navy fw-bold m-0">{{ 'Issue Information' | translate }}</h6>
+              </div>
+            </div>
+
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="category-badge">
+                  <i class="fa-solid fa-tag"></i> <span>{{ grievance.category }}</span>
+                </span>
+              </div>
+
+              <h6 class="issue-subject fw-bold mb-2">{{ grievance.subject }}</h6>
+              <div class="issue-description-box p-3 mb-3">
+                {{ grievance.description }}
+              </div>
+
+              <!-- Admin Remarks callout for submitter -->
+              <div class="remarks-callout mb-3" *ngIf="!isAdmin && grievance.adminRemarks">
+                <div class="remarks-callout-title">
+                  <i class="fa-solid fa-comment-dots me-1"></i> {{ 'Admin Remarks' | translate }}
+                </div>
+                <div class="remarks-callout-body">{{ grievance.adminRemarks }}</div>
+              </div>
+
+              <!-- User Information Cards Grid -->
+              <div class="user-grid-container">
+                <div class="user-info-card">
+                  <div class="user-info-icon icon-user">
+                    <i class="fa-solid fa-user"></i>
+                  </div>
+                  <div class="user-info-text">
+                    <div class="user-info-label">{{ 'Submitted By' | translate }}</div>
+                    <div class="user-info-val text-truncate" [title]="grievance.submittedBy">{{ grievance.submittedBy || '-' }}</div>
+                    <div class="user-info-sub text-truncate text-muted" *ngIf="grievance.raiserType || grievance.organisation">
+                      <ng-container *ngIf="grievance.raiserType">{{ grievance.raiserType }}</ng-container>
+                      <ng-container *ngIf="grievance.raiserType && grievance.organisation"> &middot; </ng-container>
+                      <ng-container *ngIf="grievance.organisation">{{ grievance.organisation }}</ng-container>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="user-info-card">
+                  <div class="user-info-icon icon-phone">
+                    <i class="fa-solid fa-phone"></i>
+                  </div>
+                  <div class="user-info-text">
+                    <div class="user-info-label">{{ 'Mobile Number' | translate }}</div>
+                    <div class="user-info-val">{{ grievance.mobileNumber || '-' }}</div>
+                  </div>
+                </div>
+
+                <div class="user-info-card">
+                  <div class="user-info-icon icon-org">
+                    <i class="fa-solid fa-building"></i>
+                  </div>
+                  <div class="user-info-text">
+                    <div class="user-info-label">{{ 'Organisation' | translate }}</div>
+                    <div class="user-info-val text-truncate" [title]="grievance.organisation">{{ grievance.organisation || '-' }}</div>
+                  </div>
+                </div>
+
+                <div class="user-info-card">
+                  <div class="user-info-icon icon-loc">
+                    <i class="fa-solid fa-location-dot"></i>
+                  </div>
+                  <div class="user-info-text">
+                    <div class="user-info-label">{{ 'Location' | translate }}</div>
+                    <div class="user-info-val text-truncate" [title]="grievance.location">{{ grievance.location || '-' }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Attachments Card -->
+          <div class="card details-card mb-3" *ngIf="grievance.attachments && grievance.attachments.length > 0">
+            <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+              <div class="d-flex align-items-center gap-2">
+                <div class="section-icon-box icon-att">
+                  <i class="fa-solid fa-paperclip"></i>
+                </div>
+                <h6 class="card-title text-navy fw-bold m-0">{{ 'Attachments' | translate }} ({{ grievance.attachments.length }})</h6>
+              </div>
+            </div>
+
+            <div class="card-body p-3">
+              <div class="row g-3">
+                <div class="col-md-6" *ngFor="let att of grievance.attachments">
+                  <div class="attachment-item-card d-flex align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2 overflow-hidden">
+                      <div class="attachment-file-icon flex-shrink-0" [ngClass]="getFileIconClass(att.fileName)">
+                        <i [class]="getFileIcon(att.fileName)"></i>
+                      </div>
+                      <div class="attachment-info overflow-hidden">
+                        <div class="fw-bold small text-truncate" [title]="att.fileName">{{ att.fileName }}</div>
+                        <div class="att-size text-muted">{{ att.fileSize }}</div>
+                      </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                      <button type="button" (click)="viewAttachment(att)" class="btn-view-att" [title]="'View / Download Attachment' | translate">
+                        <i class="fa-regular fa-eye"></i> <span>{{ 'View' | translate }}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column Panel (Center Admin Actions Only) -->
+        <div class="col-lg-4" *ngIf="isAdmin">
+          <div class="card action-panel-card mb-3">
+            <div class="card-header bg-white border-bottom py-2 px-3 d-flex align-items-center gap-2">
+              <div class="section-icon-box icon-admin">
+                <i class="fa-solid fa-user-gear"></i>
+              </div>
+              <h6 class="card-title text-navy fw-bold m-0">{{ 'Admin Actions & Status' | translate }}</h6>
+            </div>
+
+            <div class="card-body p-3">
+              <div class="status-locked-notice mb-3" *ngIf="isStatusLocked">
+                <i class="fa-solid fa-lock"></i>
+                <span>{{ 'This grievance is already closed/resolved and its status cannot be updated.' | translate }}</span>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-muted mb-1">{{ 'Current Status' | translate }}</label>
+                <select class="form-select custom-select" [(ngModel)]="selectedStatus" [disabled]="isStatusLocked">
+                  <option value="Pending">{{ 'Pending' | translate }}</option>
+                  <option value="Resolved">{{ 'Resolved' | translate }}</option>
+                  <option value="Closed">{{ 'Closed' | translate }}</option>
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label small fw-semibold text-muted m-0">{{ 'Action Remarks / Resolution Notes' | translate }}</label>
+                  <span class="small font-monospace text-muted">{{ adminRemarks.length }}/2000</span>
+                </div>
+                <textarea
+                  class="form-control custom-input"
+                  rows="4"
+                  maxlength="2000"
+                  [disabled]="isStatusLocked"
+                  [placeholder]="'Enter action remarks, resolution details, or update notes...' | translate"
+                  [(ngModel)]="adminRemarks"
+                ></textarea>
+              </div>
+
+              <div class="admin-actions-grid" *ngIf="!isStatusLocked">
+                <button
+                  type="button"
+                  class="btn btn-primary-accent btn-action-sm w-100"
+                  (click)="saveStatusDirectly()"
+                  [disabled]="!isStatusOrRemarksChanged"
+                >
+                  <i class="fa-solid fa-floppy-disk"></i> <span>{{ 'Save & Update Status' | translate }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- Not Found State -->
+    <div class="card details-card p-5 text-center" *ngIf="!isLoading && notFound">
+      <i class="fa-solid fa-circle-exclamation fs-1 text-muted mb-3"></i>
+      <h5 class="text-navy fw-bold">{{ 'Grievance Not Found' | translate }}</h5>
+      <p class="text-muted small mb-4">{{ 'The requested grievance could not be found or you do not have permission to view it.' | translate }}</p>
+      <div>
+        <button type="button" class="btn-back d-inline-flex" (click)="navigateToGrievanceList()">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>{{ (isAdmin ? 'Back to Grievance List' : 'Back to My Grievances') | translate }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-action-modal
+  [isOpen]="isModalOpen"
+  [config]="modalConfig"
+  (confirm)="onModalConfirm($event)"
+  (cancel)="onModalCancel()"
+></app-action-modal>

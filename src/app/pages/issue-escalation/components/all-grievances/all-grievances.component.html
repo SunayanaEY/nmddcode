@@ -1,0 +1,309 @@
+<div class="grievance-page">
+  <div class="grievance-container">
+    <app-breadcrumb [items]="breadcrumbItems"></app-breadcrumb>
+
+    <!-- Page Header -->
+    <div class="header">
+      <div class="header-left">
+        <div class="header-icon-wrapper">
+          <i class="fa-solid fa-headset"></i>
+        </div>
+        <div class="header-text">
+          <h1 class="header-title">{{ 'Grievance Management' | translate }}</h1>
+          <p class="header-subtitle">{{ 'View, track, and update status for grievances raised by Institutes, Training Managers, States, and Organizations' | translate }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Stat Cards Row -->
+    <div class="stats-cards">
+      <div
+        class="stat-card amber-card"
+        [class.active-card]="selectedStatus === 'Pending'"
+        (click)="filterByCardStatus('Pending')"
+      >
+        <div class="card-icon">
+          <i class="fa-regular fa-clock"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-label">{{ 'Pending' | translate }}</div>
+          <div class="stat-number">{{ stats.pending }}</div>
+        </div>
+      </div>
+
+      <div
+        class="stat-card green-card"
+        [class.active-card]="selectedStatus === 'Resolved'"
+        (click)="filterByCardStatus('Resolved')"
+      >
+        <div class="card-icon">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-label">{{ 'Resolved' | translate }}</div>
+          <div class="stat-number">{{ stats.resolved }}</div>
+        </div>
+      </div>
+
+      <div
+        class="stat-card purple-card"
+        [class.active-card]="selectedStatus === 'Closed'"
+        (click)="filterByCardStatus('Closed')"
+      >
+        <div class="card-icon">
+          <i class="fa-solid fa-circle-xmark"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-label">{{ 'Closed' | translate }}</div>
+          <div class="stat-number">{{ stats.closed }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls / Filter Section -->
+    <div class="controls-section">
+      <div class="controls-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-3">
+          <div class="controls-icon">
+            <i class="fa-solid fa-filter"></i>
+          </div>
+          <h2 class="controls-title">{{ 'Filter Options' | translate }}</h2>
+        </div>
+
+        <div class="top-search-box ms-auto">
+          <div class="input-group input-group-sm app-input-group">
+            <input
+              type="text"
+              class="form-control"
+              [placeholder]="'Search ID, user, subject...' | translate"
+              [(ngModel)]="searchQuery"
+              (input)="onFilterChange()"
+              [attr.aria-label]="'Search' | translate"
+            />
+            <span class="input-group-text">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-filters">
+        <div class="filter-group">
+          <label class="filter-label">
+            <i class="fa-solid fa-list"></i>
+            {{ 'Category' | translate }}
+          </label>
+          <select
+            class="filter-select"
+            [(ngModel)]="selectedCategory"
+            (change)="onFilterChange()"
+          >
+            <option value="All Categories">{{ 'All Categories' | translate }}</option>
+            <option *ngFor="let cat of categoryObjects" [value]="cat.id">{{ cat.name }}</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">
+            <i class="fa-solid fa-list-check"></i>
+            {{ 'Status' | translate }}
+          </label>
+          <select
+            class="filter-select"
+            [(ngModel)]="selectedStatus"
+            (change)="onFilterChange()"
+          >
+            <option *ngFor="let st of statuses" [value]="st">{{ st | translate }}</option>
+          </select>
+        </div>
+
+        <div class="filter-group date-range-group">
+          <label class="filter-label">
+            <i class="fa-solid fa-calendar-days"></i>
+            {{ 'Date Range' | translate }}
+          </label>
+          <div class="date-input-pair">
+            <div class="custom-date-input-wrapper">
+              <input
+                type="text"
+                class="filter-select date-text-input"
+                placeholder="dd/mm/yyyy"
+                [value]="startDateDisplay"
+                (input)="onStartDateInput($event)"
+                (click)="triggerCalendar(startDatePickerAll)"
+                [title]="'Start Date' | translate"
+              />
+              <input
+                type="date"
+                #startDatePickerAll
+                class="hidden-native-picker"
+                [value]="startDate"
+                [max]="endDate || null"
+                (change)="onStartDateNativeChange($event)"
+              />
+              <button type="button" class="btn-picker-icon" (click)="triggerCalendar(startDatePickerAll)" [title]="'Pick Start Date' | translate">
+                <i class="fa-regular fa-calendar"></i>
+              </button>
+            </div>
+
+            <span class="date-separator">{{ 'to' | translate }}</span>
+
+            <div class="custom-date-input-wrapper">
+              <input
+                type="text"
+                class="filter-select date-text-input"
+                placeholder="dd/mm/yyyy"
+                [value]="endDateDisplay"
+                (input)="onEndDateInput($event)"
+                (click)="triggerCalendar(endDatePickerAll)"
+                [title]="'End Date' | translate"
+              />
+              <input
+                type="date"
+                #endDatePickerAll
+                class="hidden-native-picker"
+                [value]="endDate"
+                [min]="startDate || null"
+                (change)="onEndDateNativeChange($event)"
+              />
+              <button type="button" class="btn-picker-icon" (click)="triggerCalendar(endDatePickerAll)" [title]="'Pick End Date' | translate">
+                <i class="fa-regular fa-calendar"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">
+            <i class="fa-solid fa-building"></i>
+            {{ 'Organisation' | translate }}
+          </label>
+          <select
+            class="filter-select"
+            [(ngModel)]="selectedOrganisation"
+            (change)="onFilterChange()"
+          >
+            <option *ngFor="let org of organisations" [value]="org">{{ org === 'All' ? ('All' | translate) : org }}</option>
+          </select>
+        </div>
+
+        <div class="filter-group filter-group-btn">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-clear-filters"
+            (click)="resetFilters()"
+            [disabled]="!hasActiveFilters"
+          >
+            <i class="fas fa-times me-1"></i><span>{{ 'Clear Filters' | translate }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table Card Wrapper -->
+    <div class="modern-table-card">
+      <div class="modern-table-header px-4 pt-3 pb-3 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="m-0 fw-bold text-navy">{{ 'Grievance List' | translate }} ({{ totalServerItems }})</h6>
+      </div>
+
+      <div class="table-responsive">
+        <table class="modern-table">
+          <thead class="modern-thead">
+            <tr>
+              <th class="ps-3" style="width: 70px;">{{ 'Sr. No.' | translate }}</th>
+              <th>{{ 'Grievance ID' | translate }}</th>
+              <th>{{ 'Category' | translate }}</th>
+              <th>{{ 'Subject' | translate }}</th>
+              <th>{{ 'Submitted By' | translate }}</th>
+              <th>{{ 'Submitted On' | translate }}</th>
+              <th class="text-center">{{ 'Status' | translate }}</th>
+              <th>{{ 'Admin Remarks' | translate }}</th>
+              <th style="width: 110px" class="text-center pe-3">{{ 'Actions' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of paginatedGrievances; let i = index">
+              <td class="ps-3 fw-semibold text-muted small">
+                {{ (currentPage - 1) * pageSize + i + 1 }}
+              </td>
+              <td>
+                <span class="font-monospace fw-bold text-primary-accent">
+                  {{ item.id }}
+                </span>
+              </td>
+              <td>
+                <span class="category-chip">
+                  {{ item.category }}
+                </span>
+              </td>
+              <td>
+                <div class="table-subject fw-medium" [title]="item.subject">
+                  {{ item.subject }}
+                </div>
+              </td>
+              <td>
+                <div class="fw-semibold small text-navy">{{ item.submittedBy }}</div>
+                <div class="sub-org-text text-muted">
+                  <ng-container *ngIf="item.raiserType || item.submittedByRole">{{ item.raiserType || item.submittedByRole }}</ng-container>
+                  <ng-container *ngIf="(item.raiserType || item.submittedByRole) && item.organisation"> &middot; </ng-container>
+                  <ng-container *ngIf="item.organisation">{{ item.organisation }}</ng-container>
+                </div>
+              </td>
+              <td class="small text-muted text-nowrap">{{ item.submittedOn }}</td>
+              <td class="text-center">
+                <span class="status-pill" [ngClass]="getStatusBadgeClass(item.status)">
+                  <i [class]="getStatusIcon(item.status)"></i>
+                  {{ item.status | translate }}
+                </span>
+              </td>
+              <td>
+                <div class="table-subject text-muted fw-medium small" [title]="item.adminRemarks || ('No remarks provided' | translate)">
+                  {{ item.adminRemarks || '-' }}
+                </div>
+              </td>
+              <td class="text-center pe-3">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-view"
+                  (click)="navigateToFullView(item.id)"
+                  [title]="'View Full Details' | translate"
+                >
+                  {{ 'View' | translate }}
+                </button>
+              </td>
+            </tr>
+
+            <tr *ngIf="isLoading">
+              <td colspan="9" class="text-center py-5 text-muted fw-medium">
+                <i class="fa-solid fa-spinner fa-spin fs-4 text-primary-accent mb-2 d-block"></i>
+                <span>{{ 'Loading grievances...' | translate }}</span>
+              </td>
+            </tr>
+
+            <tr *ngIf="!isLoading && filteredGrievances.length === 0">
+              <td colspan="9" class="text-center py-5 text-muted fw-medium">
+                <i class="fa-solid fa-inbox fs-3 mb-2 d-block"></i>
+                {{ 'No grievances found matching filters.' | translate }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <app-pagination
+        [totalItems]="totalServerItems"
+        [currentPage]="currentPage"
+        [pageSize]="pageSize"
+        (pageChange)="onPageChange($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
+      ></app-pagination>
+    </div>
+  </div>
+</div>
+
+<app-action-modal
+  [isOpen]="isModalOpen"
+  [config]="modalConfig"
+  (confirm)="onModalConfirm($event)"
+  (cancel)="isModalOpen = false"
+></app-action-modal>

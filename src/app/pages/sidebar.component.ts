@@ -18,6 +18,7 @@ export class SidebarComponent {
   @Output() collapsedChange = new EventEmitter<boolean>();
   collapsed = false;
   trainingModulesExpanded = false;
+  grievancesExpanded = false;
 
   userLoginArray: any = new Array()
   loginUserData: any = new Array()
@@ -46,6 +47,10 @@ export class SidebarComponent {
 
   toggleTrainingModules() {
     this.trainingModulesExpanded = !this.trainingModulesExpanded;
+  }
+
+  toggleGrievances() {
+    this.grievancesExpanded = !this.grievancesExpanded;
   }
 
   logout() {

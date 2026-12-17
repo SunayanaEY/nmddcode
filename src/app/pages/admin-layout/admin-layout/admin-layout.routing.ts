@@ -26,6 +26,7 @@ import { TrainingMasterManagementComponent } from '../../training/training-maste
 import { TrainingManagerManagementComponent } from '../../training/training-manager-management/training-manager-management.component';
 import { RoleDashboardComponent } from '../../role-dashboard/role-dashboard.component';
 import { OtherOrganizationMasterComponent } from '../../other-organization-master/other-organization-master.component';
+import { ISSUE_ESCALATION_ROUTES } from '../../issue-escalation/issue-escalation.routes';
 
 export const AdminLayoutRoutes: Routes = [
   // Central Admin Only Routes (Role 1)
@@ -254,6 +255,7 @@ export const AdminLayoutRoutes: Routes = [
     canActivate: [RoleGuard],
     data: { allowedRoles: [1, 3, 4, 5, 6] },
   },
+  ...ISSUE_ESCALATION_ROUTES,
   {
     path: '',
     redirectTo: 'training-module',
